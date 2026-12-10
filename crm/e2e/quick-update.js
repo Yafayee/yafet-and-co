@@ -19,6 +19,7 @@ const log = (...a) => console.log(...a);
   await p.screenshot({ path: shots + '/l_quick.png' });
   await p.click('[data-testid=quick-update] button.btn-primary'); await p.waitForTimeout(500);
   log('after apply:', await p.locator('[data-testid=quick-update] [role=status]').innerText(), '| left in box:', JSON.stringify(await box.inputValue()));
+  if (!(await box.inputValue()).includes('Karl Kreditnehmer mag Segeln')) log('FAILED the part that was not understood was dropped');
   await p.click('text=Rosa Mieterin'); await p.waitForSelector('text=Cover check');
   const txt = await p.locator('main').innerText();
   log('Rosa profile:', ['Married', 'Owns a car', 'Employed', 'Car'].map((w) => w + '=' + txt.includes(w)).join(' '));

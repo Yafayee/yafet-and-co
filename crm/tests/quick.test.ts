@@ -67,4 +67,29 @@ describe("quick update in plain words", () => {
     expect(l.changes.map((c) => c.label)).toEqual(["Marital status: Married"]);
     expect(l.unknown).toEqual(["mag Segeln sehr"]);
   });
+  it("matches a customer number only as a whole number and refuses conflicts", () => {
+    const cs = [customer({ firstName: "Eins", lastName: "Kurz", customerNo: "123" }), customer({ firstName: "Zwei", lastName: "Lang", customerNo: "1234" })];
+    expect(run("1234 verheiratet", cs).lines[0].customer?.lastName).toBe("Lang");
+    expect(run("123 verheiratet", cs).lines[0].customer?.lastName).toBe("Kurz");
+    expect(run("12345 verheiratet", cs).lines[0].customer).toBeNull();
+    const clash = run("Eins Kurz 1234 verheiratet", cs).lines[0];
+    expect(clash.customer).toBeNull(); expect(clash.ambiguous).toHaveLength(2);
+  });
+  it("never grants consent from a withdrawal, and ignores a bare channel name", () => {
+    for (const text of ["Consent WhatsApp revoked", "Einwilligung WhatsApp zurückgezogen", "WhatsApp abgemeldet", "opt-out WhatsApp"]) {
+      const cs = people(); cs[0].consent.whatsapp = true;
+      const l = run(`Anna Muster ${text}`, cs).lines[0];
+      expect(l.changes.map((c) => c.consent), text).toEqual([{ key: "whatsapp", on: false }]);
+      expect(cs[0].consent.whatsapp, text).toBe(false);
+    }
+    const bare = run("Anna Muster WhatsApp").lines[0];
+    expect(bare.changes).toEqual([]); expect(bare.unknown).toEqual(["WhatsApp"]);
+    expect(run("Anna Muster Einwilligung E-Mail und SMS").cs[0].consent).toMatchObject({ email: true, sms: true });
+  });
+  it("treats 'keine Kindervorsorge' as a product statement, not as having no children", () => {
+    const cs = people(); cs[0].children = "yes"; cs[0].kids = [2019];
+    const l = run("Anna Muster keine Kindervorsorge", cs).lines[0];
+    expect(l.changes.map((c) => c.label)).toEqual(["Remove product: Child savings"]);
+    expect(cs[0]).toMatchObject({ children: "yes", kids: [2019] });
+  });
 });

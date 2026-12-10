@@ -14,6 +14,9 @@ export interface QuickLine { text: string; customer: Customer | null; ambiguous:
 
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss");
 const NO = /\b(kein|keine|keinen|nicht|ohne|no|not|without|widerruf\w*|withdr\w*)\b/;
+/** Any wording that takes consent away. When in doubt consent is withdrawn, never granted. */
+const WITHDRAWN = /\b(kein|keine|keinen|nicht|ohne|no|not|without|stop|stopp)\b|widerruf|widerrief|withdr|revok|entzog|entzieh|zuruckgezog|zuruckzieh|abgelehn|ablehn|declin|refus|verweiger|opt.?out|abgemeld|abmeld|unsubscrib/;
+const GRANTED = /einwillig|zustimm|zugestimm|consent|agreed|agrees|erlaub|opt.?in/;
 const CHANNELS: [RegExp, keyof Consent, string][] = [
   [/e-?mail/, "email", "Email"], [/whats\s?app/, "whatsapp", "WhatsApp"], [/\bsms\b/, "sms", "SMS"],
   [/werbung|angebot|offers?|marketing|newsletter/, "marketing", "Product offers"],
@@ -25,10 +28,18 @@ const WORK = { employed: "Employed", self: "Self-employed", student: "Student or
 function findCustomer(line: string, customers: Customer[]): { hit: Customer | null; ambiguous: Customer[]; rest: string } {
   const n = norm(line);
   const strip = (words: string[]) => { let r = line; for (const w of words) if (w) r = r.replace(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"), " "); return r; };
-  const byNo = customers.find((c) => c.customerNo && n.includes(c.customerNo.toLowerCase()));
-  if (byNo) return { hit: byNo, ambiguous: [], rest: strip([byNo.customerNo!, byNo.firstName, byNo.lastName]) };
+  // A customer number counts only as a complete number, never as part of a longer one.
+  const whole = (v: string) => new RegExp(`(^|[^a-z0-9])${norm(v).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`).test(n);
+  const byNo = customers.filter((c) => c.customerNo && whole(c.customerNo));
   const has = (w: string) => w.trim().length > 1 && new RegExp(`(^|[^a-z0-9])${norm(w.trim()).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`).test(n);
   const both = customers.filter((c) => has(c.firstName) && has(c.lastName));
+  if (byNo.length > 1) return { hit: null, ambiguous: byNo, rest: line };
+  if (byNo.length === 1) {
+    // A number and a full name that point to different people: do not choose.
+    const other = both.filter((c) => c.id !== byNo[0].id);
+    if (other.length && !both.includes(byNo[0])) return { hit: null, ambiguous: [byNo[0], ...other], rest: line };
+    return { hit: byNo[0], ambiguous: [], rest: strip([byNo[0].customerNo!, byNo[0].firstName, byNo[0].lastName]) };
+  }
   if (both.length === 1) return { hit: both[0], ambiguous: [], rest: strip([both[0].firstName, both[0].lastName]) };
   if (both.length > 1) return { hit: null, ambiguous: both, rest: line };
   const one = customers.filter((c) => has(c.lastName) || has(c.firstName));
@@ -59,15 +70,19 @@ function understand(raw: string, products: Product[]): QuickChange[] | null {
   }
 
   // Consent ("Einwilligung E-Mail und WhatsApp", "keine Werbung")
-  if (/einwillig|zustimm|consent|agreed|erlaub|widerruf|withdr/.test(s) || (neg && CHANNELS.some(([re]) => re.test(s)) && !/versicher/.test(s))) {
-    const hits = CHANNELS.filter(([re]) => re.test(s));
-    if (!hits.length) return null;
-    return hits.map(([, key, name]) => ({ label: `${name}: ${neg ? "not agreed" : "agreed"}`, consent: { key, on: !neg }, apply: (c) => { c.consent[key] = !neg; c.consentUpdated = todayIso(); c.consentSource = "Changed by hand"; } }));
+  const channels = CHANNELS.filter(([re]) => re.test(s));
+  if (channels.length && !/versicher|insurance/.test(s)) {
+    const off = WITHDRAWN.test(s), on = GRANTED.test(s);
+    // Only a clear statement changes consent; a bare channel name does nothing.
+    if (!off && !on) return null;
+    return channels.map(([, key, name]) => ({ label: `${name}: ${off ? "not agreed" : "agreed"}`, consent: { key, on: !off }, apply: (c) => { c.consent[key] = !off; c.consentUpdated = todayIso(); c.consentSource = "Changed by hand"; } }));
   }
+  if (GRANTED.test(s) || /widerruf|withdr|revok/.test(s)) return null; // consent wording without a channel
 
   // Family
-  if (/kinderlos|childless/.test(s) || (neg && /kind|child/.test(s))) return [{ label: "Children: no", apply: (c) => { c.children = "no"; c.kids = []; } }];
-  if (/kind|child|sohn|tochter|son\b|daughter/.test(s) && !/kindervorsorge|child savings/.test(s)) {
+  const savings = /kindervorsorge|child savings/.test(s);
+  if (/kinderlos|childless/.test(s) || (neg && /kind|child/.test(s) && !savings)) return [{ label: "Children: no", apply: (c) => { c.children = "no"; c.kids = []; } }];
+  if (/kind|child|sohn|tochter|son\b|daughter/.test(s) && !savings) {
     const now = new Date().getFullYear();
     const years = [...new Set((tkn.match(/\b(19|20)\d{2}\b/g) ?? []).map(Number).filter((y) => y >= 1940 && y <= now))].sort();
     return [{ label: years.length ? `Children: yes (born ${years.join(", ")})` : "Children: yes", apply: (c) => { c.children = "yes"; if (years.length) c.kids = years; } }];
@@ -110,11 +125,15 @@ export function parseQuick(text: string, customers: Customer[], products: Produc
   return text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((line) => {
     const { hit, ambiguous, rest } = findCustomer(line, customers);
     const changes: QuickChange[] = [], unknown: string[] = [];
+    let carry = "";
     // An email address or a date contains dots, so only commas, semicolons and "und/and" separate facts.
     // "2019 und 2022" stays together as one list of years.
     const joined = rest.replace(/(\b(?:19|20)\d{2})\s+(?:und|and)\s+(?=(?:19|20)\d{2}\b)/gi, "$1 ");
     for (const piece of joined.replace(/^[\s:,-]+/, "").split(/[,;]|\s+(?:und|and)\s+/i)) {
-      const got = understand(piece, products);
+      let got = understand(piece, products);
+      // "Einwilligung E-Mail und SMS": a channel named right after a consent statement belongs to it.
+      if (got === null && carry && CHANNELS.some(([re]) => re.test(norm(piece)))) got = understand(`${carry} ${piece}`, products);
+      carry = got?.length && got.every((g) => g.consent) ? (got[0].consent!.on ? "Einwilligung" : "keine Einwilligung") : "";
       if (got === null) unknown.push(piece.trim()); else changes.push(...got);
     }
     return { text: line, customer: hit, ambiguous, changes, unknown: unknown.filter(Boolean) };

@@ -39,7 +39,9 @@ export function QuickUpdate({ onClose }: { onClose: () => void }) {
     });
     setDone(ready.length);
     // Lines that could not be applied stay in the box so they can be corrected.
-    setText(lines.filter((l) => !(l.customer && l.changes.length > 0)).map((l) => l.text).join("\n"));
+    // What could not be applied stays in the box: whole lines without a customer or change, and
+    // the parts of an applied line that were not understood, with the customer's name in front.
+    setText(lines.flatMap((l) => (!(l.customer && l.changes.length > 0) ? [l.text] : l.unknown.length ? [`${fullName(l.customer)} ${l.unknown.join(", ")}`] : [])).join("\n"));
   };
 
   return (
