@@ -1,6 +1,7 @@
 "use client";
 
-import { ListChecks, Search, Upload, UserPlus } from "lucide-react";
+import { ListChecks, Search, Upload, UserPlus, Wand2 } from "lucide-react";
+import { QuickUpdate } from "@/components/quick-update";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -30,6 +31,7 @@ export function CustomerList() {
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState("name");
   const [adding, setAdding] = useState(params.get("new") === "1");
+  const [quick, setQuick] = useState(params.get("quick") === "1");
 
   const all = useMemo(() => {
     const last = new Map<string, string>();
@@ -75,9 +77,12 @@ export function CustomerList() {
     <>
       <PageHeader title={t("Customers")} subtitle={t(`${rows.length} of ${db.customers.length} profiles`)}>
         <button className="btn btn-primary" onClick={() => setAdding(true)}><UserPlus className="h-4 w-4" /> {t("Add customer")}</button>
+        <button className="btn btn-outline" onClick={() => setQuick(!quick)}><Wand2 className="h-4 w-4" /> {t("Quick update")}</button>
         <Link href="/customers/fill/" className="btn btn-outline"><ListChecks className="h-4 w-4" /> {t("Complete profiles")}</Link>
         <Link href="/import/" className="btn btn-outline"><Upload className="h-4 w-4" /> {t("Import")}</Link>
       </PageHeader>
+
+      {quick && <QuickUpdate onClose={() => setQuick(false)} />}
 
       {adding && (
         <CustomerForm initial={blankCustomer()} isNew existing={db.customers} onCancel={() => setAdding(false)} onSave={(c) => {

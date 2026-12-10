@@ -1,0 +1,31 @@
+// Browser test of Quick update: plain words become previewed changes, Apply stores them on the profile.
+const { chromium } = require('playwright');
+const [,, base, data, shots] = process.argv;
+const log = (...a) => console.log(...a);
+(async () => {
+  const b = await chromium.launch();
+  const p = await (await b.newContext({ viewport: { width: 1366, height: 900 } })).newPage();
+  p.on('pageerror', e => log('PAGEERROR', e.message.slice(0, 300)));
+  await p.goto(base + '/', { waitUntil: 'networkidle' });
+  const pw = p.locator('input[autocomplete=new-password]'); await pw.nth(0).fill('blauer Tisch Wolke 47 Fenster'); await pw.nth(1).fill('blauer Tisch Wolke 47 Fenster'); await p.click('button:has-text("Create workspace")');
+  await p.waitForSelector('text=Your workspace is ready');
+  await p.click('nav a:has-text("Import")'); await p.setInputFiles('input[type=file]', data + '/wohn.csv'); await p.click('button:has-text("Create 3")'); await p.waitForSelector('text=Import finished');
+  await p.click('nav a:has-text("Customers")'); await p.click('button:has-text("Quick update")');
+  const box = p.locator('[data-testid=quick-update] textarea');
+  await box.fill('Rosa Mieterin verheiratet, 2 Kinder, Kfz, hat ein Auto, angestellt\nKarl Kreditnehmer ledig, keine Werbung, mag Segeln\nNiemand Da ledig');
+  await p.waitForTimeout(300);
+  log('preview:\n  ' + (await p.locator('[data-testid=quick-preview] li').allInnerTexts()).map((x) => x.replace(/\s*\n\s*/g, ' | ')).join('\n  '));
+  log('button:', await p.locator('[data-testid=quick-update] button.btn-primary').innerText());
+  await p.screenshot({ path: shots + '/l_quick.png' });
+  await p.click('[data-testid=quick-update] button.btn-primary'); await p.waitForTimeout(500);
+  log('after apply:', await p.locator('[data-testid=quick-update] [role=status]').innerText(), '| left in box:', JSON.stringify(await box.inputValue()));
+  await p.click('text=Rosa Mieterin'); await p.waitForSelector('text=Cover check');
+  const txt = await p.locator('main').innerText();
+  log('Rosa profile:', ['Married', 'Owns a car', 'Employed', 'Car'].map((w) => w + '=' + txt.includes(w)).join(' '));
+  await p.click('nav a:has-text("Customers")'); await p.click('text=Karl Kreditnehmer'); await p.waitForSelector('text=Cover check');
+  const k = await p.locator('main').innerText();
+  log('Karl profile: Single=' + k.includes('Single'), '| consent withdrawal in history:', /Consent for product offers withdrawn/.test(k));
+  await p.setViewportSize({ width: 390, height: 800 }); await p.goBack(); await p.waitForTimeout(400);
+  log('mobile overflow:', await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth));
+  await b.close(); log('done');
+})().catch(e => { log('FAILED', e.message.slice(0, 500)); process.exit(1); });
