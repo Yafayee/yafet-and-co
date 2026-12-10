@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Card, StatusChip, Toggle } from "@/components/ui";
 import { passkeysPossible } from "@/lib/passkey";
 import { useStore } from "@/lib/store";
+import { PassInput } from "@/components/pass-input";
 import { t } from "@/lib/i18n";
 
 /** Shows a new recovery code once, with print and copy. */
@@ -69,7 +70,7 @@ export function SecurityPanel() {
       <div className="grid gap-x-8 gap-y-6 px-5 pb-5 pt-3 md:grid-cols-2">
         <div className="md:col-span-2 space-y-2">
           <label className="block max-w-sm"><span className="label">{t("Current passphrase (needed for every change in this section)")}</span>
-            <input type="password" className="input mt-1" autoComplete="current-password" value={pass} onChange={(e) => setPass(e.target.value)} data-testid="security-pass" />
+            <PassInput className="input mt-1" autoComplete="current-password" value={pass} onChange={(e) => setPass(e.target.value)} data-testid="security-pass" />
           </label>
           {msg && <p className={`text-sm ${msg.ok ? "text-good" : "text-bad"}`} role="status" data-testid="security-msg">{t(msg.text)}</p>}
           {code && <CodeBox code={code} note={codeNote ? t(codeNote) : undefined} onDone={() => { setCode(""); setCodeNote(""); }} />}

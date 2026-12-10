@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { LangSwitch } from "@/components/ui";
 import { MIN_LENGTH, strength } from "@/lib/passphrase";
 import { useStore, type OpenResult } from "@/lib/store";
+import { PassInput } from "@/components/pass-input";
 import { waitMs } from "@/lib/throttle";
 import { t } from "@/lib/i18n";
 
@@ -83,7 +84,7 @@ export function Gate({ children }: { children: ReactNode }) {
       <Frame title={t("Restore from a backup")} subtitle={t("This replaces the workspace stored in this browser.")}>
         <form onSubmit={submit} className="mt-6 space-y-4">
           <label className="block"><span className="label">{t("Backup file")}</span><input ref={file} type="file" accept=".crmbackup,application/json" className="input mt-1" /></label>
-          <label className="block"><span className="label">{t("Passphrase of that backup")}</span><input type="password" className="input mt-1" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="current-password" required /></label>
+          <label className="block"><span className="label">{t("Passphrase of that backup")}</span><PassInput className="input mt-1" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="current-password" required /></label>
           {error && <p className="text-sm text-bad" role="alert">{t(error)}</p>}
           {waiting}
           <button className="btn btn-primary w-full" disabled={busy || wait > 0}><Upload className="h-4 w-4" /> {busy ? t("Restoring") : t("Restore")}</button>
@@ -108,9 +109,9 @@ export function Gate({ children }: { children: ReactNode }) {
         <form onSubmit={submit} className="mt-6 space-y-4">
           {fromFile && <label className="block"><span className="label">{t("Backup file")}</span><input ref={file} type="file" accept=".crmbackup,application/json" className="input mt-1" /></label>}
           <label className="block"><span className="label">{t("Recovery code")}</span><input className="input mt-1 font-mono tracking-wider" value={code} onChange={(e) => setCode(e.target.value)} placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" autoComplete="off" spellCheck={false} required /></label>
-          <label className="block"><span className="label">{t("New passphrase ({n} characters or more)", { n: MIN_LENGTH })}</span><input type="password" className="input mt-1" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="new-password" required /></label>
+          <label className="block"><span className="label">{t("New passphrase ({n} characters or more)", { n: MIN_LENGTH })}</span><PassInput className="input mt-1" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="new-password" required /></label>
           {pass && <PassMeter pass={pass} />}
-          <label className="block"><span className="label">{t("Repeat the passphrase")}</span><input type="password" className="input mt-1" value={pass2} onChange={(e) => setPass2(e.target.value)} autoComplete="new-password" required /></label>
+          <label className="block"><span className="label">{t("Repeat the passphrase")}</span><PassInput className="input mt-1" value={pass2} onChange={(e) => setPass2(e.target.value)} autoComplete="new-password" required /></label>
           <p className="text-xs text-mute">{t("The code works once. Afterwards the passkey requirement is off and the code is withdrawn; create a new one in Settings.")}</p>
           {error && <p className="text-sm text-bad" role="alert">{t(error)}</p>}
           {waiting}
@@ -138,7 +139,7 @@ export function Gate({ children }: { children: ReactNode }) {
     return (
       <Frame title={t("Unlock your workspace")} subtitle={t("Your customer data is encrypted in this browser.")}>
         <form onSubmit={submit} className="mt-6 space-y-4">
-          <label className="block"><span className="label">{t("Passphrase")}</span><input type="password" className="input mt-1" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="current-password" autoFocus required /></label>
+          <label className="block"><span className="label">{t("Passphrase")}</span><PassInput className="input mt-1" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="current-password" autoFocus required /></label>
           {error && <p className="text-sm text-bad" role="alert">{t(error)}</p>}
           {waiting}
           <button className="btn btn-primary w-full" disabled={busy || wait > 0}><Lock className="h-4 w-4" /> {busy ? t("Unlocking") : t("Unlock")}</button>
@@ -164,9 +165,9 @@ export function Gate({ children }: { children: ReactNode }) {
   return (
     <Frame title={t("Set up your secure workspace")} subtitle={t("Customer data stays on this device, encrypted with your passphrase.")}>
       <form onSubmit={submit} className="mt-6 space-y-4">
-        <label className="block"><span className="label">{t("Choose a passphrase ({n} characters or more)", { n: MIN_LENGTH })}</span><input type="password" className="input mt-1" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="new-password" required /></label>
+        <label className="block"><span className="label">{t("Choose a passphrase ({n} characters or more)", { n: MIN_LENGTH })}</span><PassInput className="input mt-1" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="new-password" required /></label>
         {pass && <PassMeter pass={pass} />}
-        <label className="block"><span className="label">{t("Repeat the passphrase")}</span><input type="password" className="input mt-1" value={pass2} onChange={(e) => setPass2(e.target.value)} autoComplete="new-password" required /></label>
+        <label className="block"><span className="label">{t("Repeat the passphrase")}</span><PassInput className="input mt-1" value={pass2} onChange={(e) => setPass2(e.target.value)} autoComplete="new-password" required /></label>
         <p className="rounded-md border border-warn/30 bg-warn/5 px-3 py-2 text-xs text-warn">{t("There is no reset by us. If you lose the passphrase, the data cannot be read by anyone. Create a recovery code in Settings afterwards and keep a backup file.")}</p>
         {error && <p className="text-sm text-bad" role="alert">{t(error)}</p>}
         <button className="btn btn-primary w-full" disabled={busy}><KeyRound className="h-4 w-4" /> {busy ? t("Creating") : t("Create workspace")}</button>

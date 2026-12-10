@@ -198,6 +198,9 @@ export const DE: Record<string, string> = {
   "Today and this week": "Heute und diese Woche",
   "Plan a call or meeting": "Anruf oder Termin planen",
   "Nothing planned for the next 7 days. Plan calls and meetings on a customer's profile.": "Für die nächsten 7 Tage ist nichts geplant. Planen Sie Anrufe und Termine im Kundenprofil.",
+  "Hide passphrase": "Passphrase verbergen",
+  "Show passphrase": "Passphrase anzeigen",
+  "Caps Lock is on.": "Die Feststelltaste ist aktiviert.",
   // ---- general words
   Cancel: "Abbrechen", Add: "Hinzufügen", Edit: "Bearbeiten", Hide: "Ausblenden", Name: "Name", Message: "Nachricht", Product: "Produkt", Products: "Produkte",
   Yes: "Ja", No: "Nein", Any: "Beliebig", None: "Keine", "None.": "Keine.", "Not known": "Nicht bekannt", Status: "Status", Why: "Warum", "Why:": "Warum:",
