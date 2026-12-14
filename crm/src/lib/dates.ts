@@ -37,13 +37,20 @@ export function age(dob: string): number | null {
   return a;
 }
 
+/** The birthday in a given year. Born on 29 February: 28 February in other years (as in the birthday calendar). */
+function birthdayIn(year: number, b: Date): Date {
+  const leapDay = b.getMonth() === 1 && b.getDate() === 29;
+  const leapYear = new Date(year, 1, 29).getMonth() === 1;
+  return new Date(year, b.getMonth(), leapDay && !leapYear ? 28 : b.getDate());
+}
+
 /** Days until the next birthday (0 = today), or null when the date of birth is unknown. */
 export function daysToBirthday(dob: string): number | null {
   const b = parseIso(dob);
   if (!b) return null;
   const t = startOfToday();
-  let next = new Date(t.getFullYear(), b.getMonth(), b.getDate());
-  if (next < t) next = new Date(t.getFullYear() + 1, b.getMonth(), b.getDate());
+  let next = birthdayIn(t.getFullYear(), b);
+  if (next < t) next = birthdayIn(t.getFullYear() + 1, b);
   return dayDiff(next, t);
 }
 
@@ -52,8 +59,8 @@ export function daysSinceBirthday(dob: string): number | null {
   const b = parseIso(dob);
   if (!b) return null;
   const t = startOfToday();
-  let last = new Date(t.getFullYear(), b.getMonth(), b.getDate());
-  if (last > t) last = new Date(t.getFullYear() - 1, b.getMonth(), b.getDate());
+  let last = birthdayIn(t.getFullYear(), b);
+  if (last > t) last = birthdayIn(t.getFullYear() - 1, b);
   return dayDiff(t, last);
 }
 

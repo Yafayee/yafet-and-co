@@ -21,7 +21,7 @@ export default function CampaignsPage() {
   const [audience, setAudience] = useState<Audience>("all");
   const [channels, setChannels] = useState<Channel[]>(["email", "whatsapp"]);
   const [date, setDate] = useState(todayIso());
-  const templates = Object.entries(db.settings.templates).filter(([k]) => !["birthday", "carQuestion", "followUp"].includes(k));
+  const templates = Object.entries(db.settings.templates).filter(([k]) => !["birthday", "birthdayGift", "carQuestion", "followUp"].includes(k));
   const purpose = db.settings.templates[templateKey]?.purpose ?? "holiday";
   const isOffer = purpose === "marketing";
   const effectiveAudience: Audience = isOffer ? (audience === "all" || audience === "marketing" ? `missing:${product}` : audience) : audience;
