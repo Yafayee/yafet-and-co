@@ -18,7 +18,7 @@ running cost.
 
 | Screen | Purpose |
 |---|---|
-| Dashboard | Key figures, birthdays, strongest opportunities, replies, channel performance |
+| Dashboard | Key figures, birthdays (with a yearly birthday calendar file for Outlook, Google or the company calendar), strongest opportunities, replies, channel performance |
 | Customers | Search, filters (product held or missing, consent, life stage, no contact), add by hand |
 | Customer profile | Details, consent per channel, policies, recommendations, history, tasks, data export and deletion |
 | Opportunities | Every rule-found opportunity (insurance products and services: free consultation, insurance cost check, energy comparison, investment advice) with status: open, contacted, won, dismissed |

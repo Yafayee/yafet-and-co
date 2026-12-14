@@ -267,6 +267,11 @@ export const DE: Record<string, string> = {
   "No answer for {n} days: call them.": "Seit {n} Tagen keine Antwort: anrufen.", "Wait for the answer; call if none comes within a week.": "Auf die Antwort warten; anrufen, wenn innerhalb einer Woche keine kommt.",
   "Plan an appointment.": "Einen Termin vereinbaren.", "Prepare the offer for the appointment.": "Das Angebot für den Termin vorbereiten.", "Ask for their decision.": "Nach der Entscheidung fragen.",
   "Done. Ask for a recommendation.": "Erledigt. Um eine Empfehlung bitten.", "Try again in six months.": "In sechs Monaten erneut versuchen.",
+  // ---- birthdays
+  "Birthday greeting with a gift": "Geburtstagsgruß mit Geschenk",
+  "Add a free check as a birthday gift to the greeting (only for customers who agreed to offers)": "Dem Geburtstagsgruß einen kostenlosen Check als Geschenk beifügen (nur bei Kunden, die Angeboten zugestimmt haben)",
+  "All {n} birthdays to my calendar": "Alle {n} Geburtstage in meinen Kalender",
+  "Yearly reminder at 8:00. Import the file into Outlook, Google or the OVB calendar; download it again after adding customers.": "Jährliche Erinnerung um 8:00. Datei in Outlook, Google oder den OVB-Kalender importieren; nach neuen Kunden erneut herunterladen.",
   // ---- general words
   Cancel: "Abbrechen", Add: "Hinzufügen", Edit: "Bearbeiten", Hide: "Ausblenden", Name: "Name", Message: "Nachricht", Product: "Produkt", Products: "Produkte",
   Yes: "Ja", No: "Nein", Any: "Beliebig", None: "Keine", "None.": "Keine.", "Not known": "Nicht bekannt", Status: "Status", Why: "Warum", "Why:": "Warum:",

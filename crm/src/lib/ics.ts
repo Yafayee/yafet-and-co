@@ -52,3 +52,26 @@ export function calendarFile(items: { task: Task; customer?: Customer }[], now =
   lines.push("END:VCALENDAR");
   return lines.map(fold).join("\r\n") + "\r\n";
 }
+
+/**
+ * One yearly all-day event per customer with a date of birth, with a reminder at 8:00 on the day.
+ * Only the name is in the title (no age, no year of birth). Born on 29 February: the last day of February.
+ * `link` is the page with the birthday greetings to send.
+ */
+export function birthdayCalendar(customers: Customer[], link: string, now = new Date()): string {
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//CP Consulting//CRM//DE", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:Geburtstage"];
+  for (const c of customers) {
+    const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(c.dob);
+    if (!m) continue;
+    const leap = m[1] === "02" && m[2] === "29";
+    const start = `2000-${m[1]}-${m[2]}`;
+    const who = `${c.firstName} ${c.lastName}`.trim();
+    lines.push("BEGIN:VEVENT", `UID:birthday-${c.id}@cp-crm`, `DTSTAMP:${stamp(now)}`,
+      `DTSTART;VALUE=DATE:${day(start)}`, `DTEND;VALUE=DATE:${nextDay(start)}`,
+      leap ? "RRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1" : "RRULE:FREQ=YEARLY",
+      `SUMMARY:${esc(`Geburtstag: ${who}`)}`, `DESCRIPTION:${esc(`Glückwunsch senden: ${link}`)}`, "TRANSP:TRANSPARENT",
+      "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${esc(`Geburtstag: ${who}`)}`, "TRIGGER:PT8H", "END:VALARM", "END:VEVENT");
+  }
+  lines.push("END:VCALENDAR");
+  return lines.map(fold).join("\r\n") + "\r\n";
+}

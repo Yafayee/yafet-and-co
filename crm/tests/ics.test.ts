@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calendarFile } from "@/lib/ics";
+import { birthdayCalendar, calendarFile } from "@/lib/ics";
 import { customer } from "./helpers";
 
 const now = new Date(Date.UTC(2026, 10, 26, 9, 0, 0));
@@ -31,5 +31,21 @@ describe("calendar files", () => {
     expect(g).toContain("DTSTART:20261231T235900");
     expect(g).toContain("DTEND:20270101T001400");
     expect(f).toContain("LOCATION:Büro");
+  });
+});
+
+describe("birthday calendar", () => {
+  it("has one yearly event per date of birth, without the year of birth", () => {
+    const a = customer({ firstName: "Anna", lastName: "Berg", dob: "1985-03-07" });
+    const b = customer({ firstName: "Ben", lastName: "Leap", dob: "1992-02-29" });
+    const c = customer({ dob: "" });
+    const f = birthdayCalendar([a, b, c], "https://example.org/crm/queue/?c=birthday");
+    expect(f.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+    expect(f).toContain("DTSTART;VALUE=DATE:20000307");
+    expect(f).toContain("SUMMARY:Geburtstag: Anna Berg");
+    expect(f).toContain("RRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1");
+    expect(f).toContain("TRIGGER:PT8H");
+    expect(f).not.toContain("1985");
+    expect(f).toContain(`UID:birthday-${a.id}@cp-crm`);
   });
 });

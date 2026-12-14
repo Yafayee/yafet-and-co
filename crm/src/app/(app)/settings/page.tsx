@@ -97,6 +97,7 @@ export default function SettingsPage() {
                 onBlur={(e) => { const v = e.target.value.trim(); if (v !== (db.settings.offerNote ?? "")) update((d) => { d.settings.offerNote = v; }, v ? "Special offer line changed" : "Special offer line removed"); }} />
               <span className="mt-1 block text-xs text-mute">{t("Appears in the service messages where {offer} stands. Leave empty for none. Discounts and special conditions may need OVB's approval: check before you use them.")}</span>
             </label>
+            <Toggle checked={db.settings.birthdayGift !== false} onChange={() => update((d) => { d.settings.birthdayGift = d.settings.birthdayGift === false; })} label={t("Add a free check as a birthday gift to the greeting (only for customers who agreed to offers)")} />
             <Toggle checked={db.settings.followUpAfterBirthday} onChange={() => update((d) => { d.settings.followUpAfterBirthday = !d.settings.followUpAfterBirthday; })} label={t("Suggest a product follow-up one week after a birthday greeting")} />
             <p className="text-xs text-mute">{t("Product messages are only ever suggested for customers who agreed to offers. Greetings need an agreed channel. These two rules cannot be switched off.")}</p>
           </div>

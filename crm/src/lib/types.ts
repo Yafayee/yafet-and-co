@@ -168,6 +168,8 @@ export interface Settings {
   autoLockMin: number;
   senderName: string;
   followUpAfterBirthday: boolean;
+  /** Customers who agreed to offers get the birthday greeting with a free check as a gift. */
+  birthdayGift?: boolean;
   /** Date of the last encrypted backup download, or "" if never. */
   lastBackup: string;
   /** Security checklist items the user confirmed by hand. */

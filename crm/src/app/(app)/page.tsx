@@ -1,12 +1,14 @@
 "use client";
 
-import { Cake, CheckCheck, Clock, Target, Upload, UserPlus, Users } from "lucide-react";
+import { Cake, CalendarPlus, CheckCheck, Clock, Target, Upload, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
 import { Avatar, Card, ChannelChip, ChannelIcon, ConfidenceChip, Empty, PageHeader, StatTile, StatusChip } from "@/components/ui";
 import { WeeklyChart } from "@/components/weekly-chart";
 import { addDays, age, daysAgo, daysToBirthday, fmtDate, longToday, relative, toIso } from "@/lib/dates";
 import { allOpportunities, allowedChannels, birthdaysDue, canMarket, fullName, initials, lastContact, renewals, suggestions } from "@/lib/rules";
+import { birthdayCalendar } from "@/lib/ics";
+import { download } from "@/lib/send";
 import { useStore } from "@/lib/store";
 import { CHANNELS, type Channel } from "@/lib/types";
 import { t } from "@/lib/i18n";
@@ -14,6 +16,7 @@ import { AgendaItem, byWhen } from "@/components/agenda";
 
 export default function Dashboard() {
   const { db } = useStore();
+  const withDob = db.customers.filter((c) => /^\d{4}-\d{2}-\d{2}$/.test(c.dob)).length;
   const v = useMemo(() => {
     const byId = new Map(db.customers.map((c) => [c.id, c]));
     const birthdays = db.customers.map((c) => ({ c, in: daysToBirthday(c.dob) })).filter((x): x is { c: typeof x.c; in: number } => x.in !== null && x.in <= 30).sort((a, b) => a.in - b.in);
@@ -85,6 +88,15 @@ export default function Dashboard() {
         </Card>
 
         <Card title={t("Upcoming birthdays")} action={<span className="text-xs text-mute">{t("next 30 days")}</span>}>
+          {withDob > 0 && (
+            <div className="flex flex-wrap items-center gap-2 px-5 pt-2 text-xs text-mute">
+              <button className="inline-flex items-center gap-1 text-primary hover:underline" data-testid="birthday-calendar"
+                onClick={() => download("geburtstage.ics", birthdayCalendar(db.customers, `${location.origin}${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/queue/?c=birthday`), "text/calendar")}>
+                <CalendarPlus className="h-3.5 w-3.5" aria-hidden /> {t("All {n} birthdays to my calendar", { n: withDob })}
+              </button>
+              <span>{t("Yearly reminder at 8:00. Import the file into Outlook, Google or the OVB calendar; download it again after adding customers.")}</span>
+            </div>
+          )}
           {v.birthdays.length === 0 ? <Empty>{t("No birthdays in the next 30 days.")}</Empty> : (
             <ul className="mt-2 max-h-64 overflow-y-auto px-2 pb-3">
               {v.birthdays.map(({ c, in: d }) => {
