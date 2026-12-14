@@ -8,6 +8,7 @@ import { fmtDate, fmtDateTime, todayIso } from "@/lib/dates";
 import { daysAgo } from "@/lib/dates";
 import { strength } from "@/lib/passphrase";
 import { CodeBox, SecurityPanel } from "@/components/security-panel";
+import { EmailTest } from "@/components/email-test";
 import { download, toCsv, DEFAULT_WEBMAIL } from "@/lib/send";
 import { useStore } from "@/lib/store";
 import { DEFAULT_TEMPLATES } from "@/lib/templates";
@@ -92,6 +93,7 @@ export default function SettingsPage() {
                 <span className="mt-1 block text-xs text-mute">{t("Each email opens as a new message in this Gmail account, already filled in. You check it and press Send in Gmail. You must be signed in to this account in this browser.")}</span>
               </label>
             )}
+            <EmailTest key={db.settings.emailVia ?? "default"} />
             <label className="block"><span className="label">{t("Special offer (optional)")}</span>
               <textarea className="input mt-1 min-h-16" data-testid="offer-note" defaultValue={db.settings.offerNote ?? ""} placeholder={t("e.g. As a thank-you, the first consultation and the comparison are free of charge for you.")}
                 onBlur={(e) => { const v = e.target.value.trim(); if (v !== (db.settings.offerNote ?? "")) update((d) => { d.settings.offerNote = v; }, v ? "Special offer line changed" : "Special offer line removed"); }} />

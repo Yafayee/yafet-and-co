@@ -186,6 +186,10 @@ export interface Settings {
   webmailUrl?: string;
   /** The Gmail address to send from, so the right account opens when several are signed in. */
   gmailAddress?: string;
+  /** Last test email to oneself: which way it was sent, when, and whether it arrived. */
+  emailTest?: { via: "default" | "gmail" | "webmail"; date: string; ok: boolean };
+  /** Address the test email goes to. */
+  testAddress?: string;
   templates: Record<string, Template>;
 }
 
