@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Copy, ExternalLink, Pencil } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { recordSent } from "@/lib/actions";
 import { checkMessage } from "@/lib/compliance";
@@ -29,6 +30,7 @@ export function Composer({ customer, text, purpose, label, product, campaignId, 
   const [editing, setEditing] = useState(!collapsed);
   const [webmail, setWebmail] = useState(false);
   const [copied, setCopied] = useState("");
+  const [pasteHint, setPasteHint] = useState<"" | "copied" | "failed">("");
 
   if (!channel) return <p className="text-sm text-mute">{t("No agreed channel with contact details for this customer.")}</p>;
   const href = sendLink(customer, channel, { subject, body }, db.settings);
@@ -36,6 +38,12 @@ export function Composer({ customer, text, purpose, label, product, campaignId, 
   const warnings = checkMessage(`${channel === "email" ? subject : ""}\n${body}`, db.knowledge.avoid);
   const viaWebmail = channel === "email" && db.settings.emailVia === "webmail";
   const copy = (what: string, value: string) => { navigator.clipboard?.writeText(value).then(() => setCopied(what), () => setCopied("")); };
+  // Some mail programs cut off very long email links: the text is then also copied, to paste if needed.
+  const long = channel === "email" && !viaWebmail && href.length > (db.settings.emailVia === "gmail" ? 7000 : 1800);
+  const via = db.settings.emailVia ?? "default";
+  // The note to paste is only shown once the text is really on the clipboard.
+  const copyLong = () => { if (!navigator.clipboard) { setPasteHint("failed"); return; } navigator.clipboard.writeText(body).then(() => setPasteHint("copied"), () => setPasteHint("failed")); };
+  const untested = channel === "email" && !(db.settings.emailTest?.via === via && db.settings.emailTest.ok);
   const onSend = () => update((d) => { recordSent(d, { customer, channel, purpose, label, body, product, campaignId }); also?.(d); }, `${label} to ${fullName(customer)} via ${CHANNEL_LABEL[channel]}`);
 
   return (
@@ -66,11 +74,14 @@ export function Composer({ customer, text, purpose, label, product, campaignId, 
             <ExternalLink className="h-4 w-4" /> {t("Send via company webmail")}
           </button>
         ) : (
-          <a className="btn btn-primary" href={href} target={newTab ? "_blank" : undefined} rel="noopener noreferrer" onClick={onSend}>
+          <a className="btn btn-primary" href={href} target={newTab ? "_blank" : undefined} rel="noopener noreferrer" onClick={() => { if (long) copyLong(); onSend(); }}>
             <ExternalLink className="h-4 w-4" /> {t("Send via {ch}", { ch: t(CHANNEL_LABEL[channel]) })}
           </a>
         )}
       </div>
+      {pasteHint === "copied" && <p className="mt-2 text-xs text-warn" role="status">{t("This is a long message. The text is also copied: if it is cut off in the email, delete it there and paste.")}</p>}
+      {pasteHint === "failed" && <p className="mt-2 text-xs text-warn" role="status">{t("This is a long message and may be cut off in the email. Check it there; if text is missing, copy it here:")} <button type="button" className="text-primary hover:underline" onClick={copyLong}>{t("Copy text")}</button></p>}
+      {untested && <p className="mt-2 text-xs text-mute">{t("Email sending is not tested yet.")} <Link href="/settings/#email-test" className="text-primary hover:underline">{t("Send yourself a test in Settings")}</Link></p>}
       {viaWebmail && webmail && (
         // The company webmail cannot be filled in from outside, so the three parts are copied one by one.
         <div className="mt-3 rounded-md border border-primary/40 bg-night-2/60 p-3 text-sm" data-testid="webmail-panel">
