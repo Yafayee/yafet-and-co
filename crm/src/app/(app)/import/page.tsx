@@ -65,7 +65,7 @@ export default function ImportPage() {
       for (const old of last.before) {
         const i = d.customers.findIndex((x) => x.id === old.id);
         // Consent is never taken from the old copy: a withdrawal recorded since the import must stand.
-        if (i >= 0) d.customers[i] = { ...old, consent: d.customers[i].consent, consentUpdated: d.customers[i].consentUpdated, consentSource: d.customers[i].consentSource };
+        if (i >= 0) d.customers[i] = { ...old, consent: d.customers[i].consent, consentUpdated: d.customers[i].consentUpdated, consentSource: d.customers[i].consentSource, pilot: d.customers[i].pilot };
       }
       d.lastImport = null;
     }, `Undid import ${last.file}: ${last.created.length} profiles removed, ${last.before.length} restored`);

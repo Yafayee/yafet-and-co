@@ -86,6 +86,8 @@ export interface Customer {
   kind?: "customer" | "prospect";
   /** Customer since (ISO date). */
   since?: string;
+  /** Membership in the pilot: group number, the step set by hand and when the customer joined. */
+  pilot?: { group: number; stage: "selected" | "contacted" | "replied" | "appointment" | "offer" | "won" | "lost"; added: string; updated?: string };
 }
 
 export type Confidence = "high" | "medium" | "low";
