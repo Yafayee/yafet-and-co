@@ -27,8 +27,10 @@ export function detectedStage(db: DB, c: Customer): PilotStage {
   const since = p.added;
   let stage: PilotStage = "selected";
   const reach = (s: PilotStage) => { if (order(s) > order(stage)) stage = s; };
+  // Events carry a time: anything recorded before joining (also earlier the same day) does not count.
+  const before = (e: { date: string; ts: number }) => (p.addedTs ? e.ts < p.addedTs : e.date < since);
   for (const e of db.events) {
-    if (e.customerId !== c.id || e.date < since) continue;
+    if (e.customerId !== c.id || before(e)) continue;
     if (e.kind === "sent") reach("contacted");
     else if (e.kind === "reply" || e.kind === "call") reach("replied");
     else if (e.kind === "meeting") reach("appointment");
@@ -63,7 +65,13 @@ export function pilotStats(db: DB, group?: number): PilotStats {
   let open = 0;
   for (const c of list) {
     const s = pilotStage(db, c);
-    if (s === "lost") { reached.lost++; reached.selected++; continue; }
+    // Declining later does not undo the steps the records show were reached before.
+    if (s === "lost") {
+      reached.lost++;
+      const got = detectedStage(db, c);
+      for (const x of PILOT_STAGES) if (x !== "lost" && x !== "won" && order(x) <= order(got)) reached[x]++;
+      continue;
+    }
     if (s !== "won") open++;
     for (const x of PILOT_STAGES) if (x !== "lost" && order(x) <= order(s)) reached[x]++;
   }
@@ -72,7 +80,7 @@ export function pilotStats(db: DB, group?: number): PilotStats {
 
 /** Adds customers to a pilot group. Customers already in the pilot stay where they are. */
 export function addToPilot(d: DB, ids: string[], group: number) {
-  for (const c of d.customers) if (ids.includes(c.id) && !c.pilot) c.pilot = { group, stage: "selected", added: todayIso() };
+  for (const c of d.customers) if (ids.includes(c.id) && !c.pilot) c.pilot = { group, stage: "selected", added: todayIso(), addedTs: Date.now() };
 }
 
 export function setPilotStage(d: DB, id: string, stage: PilotStage) {
