@@ -1,6 +1,6 @@
 import type { Settings, Template } from "./types";
 
-// Placeholders: {firstName} {lastName} {product} {sender}
+// Placeholders: {firstName} {lastName} {product} {sender} {offer}
 export const DEFAULT_TEMPLATES: Record<string, Template> = {
   birthday: {
     label: "Birthday greeting", purpose: "birthday",
@@ -53,6 +53,31 @@ export const DEFAULT_TEMPLATES: Record<string, Template> = {
     en: { subject: "Saving for your child", body: "Hello {firstName},\n\nStarting early to save for a child gives the money a long time to grow. I would be glad to show you, with no obligation, which options exist and what suits your family.\n\nWould a short conversation interest you?\n\nKind regards\n{sender}" },
   },
 };
+
+// Services besides insurance. The texts promise nothing that depends on the
+// customer's contracts; {offer} is replaced by the special offer from Settings, or left out.
+Object.assign(DEFAULT_TEMPLATES, {
+  serviceConsultation: {
+    label: "Service: free consultation", purpose: "marketing",
+    de: { subject: "Ein kostenloses Gespräch für Sie", body: "Guten Tag {firstName} {lastName},\n\ngerne nehme ich mir Zeit für Sie: In einem kostenlosen und unverbindlichen Gespräch schauen wir gemeinsam auf Ihre Absicherung, Ihre Vorsorge und Ihre Pläne für die nächsten Jahre.\n\n{offer}\n\nPasst Ihnen ein Termin in den nächsten zwei Wochen, persönlich oder per Video?\n\nHerzliche Grüße\n{sender}" },
+    en: { subject: "A free consultation for you", body: "Hello {firstName},\n\nI would be glad to take some time for you: in a free, no-obligation conversation we look together at your cover, your provision for the future and your plans for the next years.\n\n{offer}\n\nWould an appointment in the next two weeks suit you, in person or by video?\n\nKind regards\n{sender}" },
+  },
+  serviceCostCheck: {
+    label: "Service: insurance cost check", purpose: "marketing",
+    de: { subject: "Zahlen Sie zu viel für Ihre Versicherungen?", body: "Guten Tag {firstName} {lastName},\n\nviele Verträge laufen jahrelang unverändert weiter, obwohl sich Bedarf und Angebote ändern. Gerne prüfe ich kostenlos und unverbindlich alle Ihre Versicherungen, auch die bei anderen Gesellschaften: Wo zahlen Sie doppelt, wo fehlt etwas, wo gibt es günstigere Lösungen?\n\n{offer}\n\nOb und wie viel Sie sparen können, hängt von Ihren Verträgen ab; das zeigt der Vergleich.\n\nDarf ich mich dazu bei Ihnen melden?\n\nHerzliche Grüße\n{sender}" },
+    en: { subject: "Are you paying too much for your insurance?", body: "Hello {firstName},\n\nMany contracts run on unchanged for years, while needs and offers change. I would be glad to check all your insurance contracts, including those with other companies, free of charge and without obligation: where you pay twice, where something is missing, and where cheaper options exist.\n\n{offer}\n\nWhether and how much you can save depends on your contracts; the comparison will show.\n\nMay I get in touch about this?\n\nKind regards\n{sender}" },
+  },
+  serviceEnergy: {
+    label: "Service: electricity and gas comparison", purpose: "marketing",
+    de: { subject: "Strom und Gas: Ihr Tarif im Vergleich", body: "Guten Tag {firstName} {lastName},\n\nbei Strom und Gas lohnt sich ein regelmäßiger Vergleich. Gerne vergleiche ich Ihre aktuellen Tarife kostenlos und unverbindlich und zeige Ihnen, ob ein Wechsel für Sie günstiger wäre. Dafür genügt Ihre letzte Jahresabrechnung.\n\n{offer}\n\nSollen wir uns das gemeinsam ansehen?\n\nHerzliche Grüße\n{sender}" },
+    en: { subject: "Electricity and gas: your tariff compared", body: "Hello {firstName},\n\nComparing electricity and gas tariffs regularly is worth it. I would be glad to compare your current tariffs free of charge and without obligation and show you whether switching would be cheaper. Your last annual bill is all I need.\n\n{offer}\n\nShall we look at it together?\n\nKind regards\n{sender}" },
+  },
+  serviceInvestment: {
+    label: "Service: investment advice", purpose: "marketing",
+    de: { subject: "Ihr Geld für Sie arbeiten lassen", body: "Guten Tag {firstName} {lastName},\n\nauf dem Sparbuch verliert Geld durch die Inflation oft an Wert. Gerne zeige ich Ihnen in einem kostenlosen Gespräch, welche Möglichkeiten es gibt, Vermögen Schritt für Schritt aufzubauen, passend zu Ihren Zielen und dazu, wie viel Risiko Sie tragen möchten.\n\n{offer}\n\nGeldanlagen sind mit Risiken verbunden; der Wert kann schwanken. Die Beratung richtet sich nach Ihrer persönlichen Situation.\n\nWann passt es Ihnen?\n\nHerzliche Grüße\n{sender}" },
+    en: { subject: "Let your money work for you", body: "Hello {firstName},\n\nIn a savings account, money often loses value to inflation. In a free conversation I would be glad to show you ways to build wealth step by step, matched to your goals and to how much risk you want to take.\n\n{offer}\n\nInvestments carry risks; their value can go down as well as up. The advice is based on your personal situation.\n\nWhen would suit you?\n\nKind regards\n{sender}" },
+  },
+} satisfies Record<string, Template>);
 
 export const DEFAULT_SETTINGS: Settings = {
   capDays: 30,

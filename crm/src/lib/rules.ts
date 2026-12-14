@@ -1,5 +1,5 @@
 import { age, daysAgo, daysSinceBirthday, daysUntil, fmtDate } from "./dates";
-import { INCOME_LABEL, PRODUCT_DE, PRODUCT_EN, PRODUCTS, type Assessment, type Audience, type Condition, type Channel, type Confidence, type CrmEvent, type Customer, type DB, type Opportunity, type Product, type Purpose, type TemplateText } from "./types";
+import { INCOME_LABEL, PRODUCT_DE, PRODUCT_EN, PRODUCTS, SERVICES, type Assessment, type Audience, type Condition, type Channel, type Confidence, type CrmEvent, type Customer, type DB, type Opportunity, type Product, type Purpose, type TemplateText } from "./types";
 
 export const fullName = (c: Customer) => `${c.firstName} ${c.lastName}`.trim() || "Unnamed customer";
 export const initials = (c: Customer) => `${c.firstName[0] ?? ""}${c.lastName[0] ?? ""}`.toUpperCase() || "?";
@@ -186,14 +186,37 @@ export function missingFacts(c: Customer): string[] {
   return q;
 }
 
+/**
+ * Which of the services to offer this customer. These are not products they
+ * hold, so they never count in the cover check; once offered, the outcome
+ * (contacted, won, dismissed) keeps them from being suggested again.
+ */
+export function assessServices(db: DB, c: Customer): Assessment[] {
+  const out: Assessment[] = [];
+  const add = (product: Product, status: Assessment["status"], confidence: Confidence, reason: string) => out.push({ product, status, confidence, reason });
+  const quiet = daysAgo(lastContact(db, c.id));
+  if (c.kind === "prospect") add("Free consultation", "offer", "high", "Prospect without a contract yet: invite to a free first consultation.");
+  else if (quiet === null || quiet > 365) add("Free consultation", "offer", "medium", "No recorded contact for over a year: offer a free review of their situation.");
+  else add("Free consultation", "skip", "low", "In contact within the last year.");
+  add("Insurance cost check", "offer", c.policies.length >= 2 || c.kind === "prospect" ? "medium" : "low",
+    "Offer to check all their insurance contracts, including those with other companies, for cover gaps and savings.");
+  add("Energy comparison", "offer", c.housing !== "unknown" ? "medium" : "low", "Every household pays for electricity and gas: offer a free comparison of their current tariffs.");
+  const working = c.employment === "employed" || c.employment === "self";
+  if (c.employment === "student") add("Investment advice", "skip", "low", "Still in training.");
+  else if (working && (c.income === "2500to4000" || c.income === "over4000")) add("Investment advice", "offer", "high", "Regular income above the middle band: offer advice on investing and building wealth.");
+  else add("Investment advice", "offer", working ? "medium" : "low", "Offer advice on investing and building wealth.");
+  return out.filter((a) => SERVICES.includes(a.product));
+}
+
 function rawOpportunities(db: DB, c: Customer): { product: Product; reason: string; confidence: Confidence }[] {
-  return assess(db, c).filter((a) => a.status === "offer").map((a) => ({ product: a.product, reason: a.reason, confidence: a.confidence ?? "low" }));
+  const pick = (list: Assessment[]) => list.filter((a) => a.status === "offer").map((a) => ({ product: a.product, reason: a.reason, confidence: a.confidence ?? "low" }));
+  return [...pick(assess(db, c)).slice(0, 5), ...pick(assessServices(db, c))];
 }
 
 export const oppKey = (customerId: string, product: Product) => `${customerId}|${product}`;
 
 export function opportunitiesFor(db: DB, c: Customer): Opportunity[] {
-  return rawOpportunities(db, c).slice(0, 5).map((o) => {
+  return rawOpportunities(db, c).map((o) => {
     const key = oppKey(c.id, o.product);
     const st = db.opp[key];
     return { ...o, key, customerId: c.id, status: st?.status ?? "open", statusDate: st?.date };
@@ -248,9 +271,11 @@ export function daysSinceMarketing(events: CrmEvent[], id: string): number | nul
   return best ? daysAgo(best) : null;
 }
 
-export function render(t: TemplateText, c: Customer, sender: string, product?: Product, names?: { de: string; en: string }): TemplateText {
+export function render(t: TemplateText, c: Customer, sender: string, product?: Product, names?: { de: string; en: string }, offer = ""): TemplateText {
   const p = product ? (c.language === "de" ? names?.de || PRODUCT_DE[product] : names?.en || PRODUCT_EN[product]) || product : "";
-  const fill = (s: string) => s.replaceAll("{firstName}", c.firstName).replaceAll("{lastName}", c.lastName).replaceAll("{product}", p).replaceAll("{sender}", sender).replace(/ {2,}/g, " ");
+  // A line holding only {offer} disappears when no special offer is set.
+  const fill = (s: string) => s.replace(/^[ \t]*\{offer\}[ \t]*\n(\n)?/m, offer.trim() ? `${offer.trim()}\n$1` : "").replaceAll("{offer}", offer.trim())
+    .replaceAll("{firstName}", c.firstName).replaceAll("{lastName}", c.lastName).replaceAll("{product}", p).replaceAll("{sender}", sender).replace(/ {2,}/g, " ");
   return { subject: fill(t.subject), body: fill(t.body) };
 }
 
@@ -258,13 +283,17 @@ export function render(t: TemplateText, c: Customer, sender: string, product?: P
 function specialKey(c: Customer, product?: Product): string | null {
   if (product === "Home financing") return c.housing === "mortgage" ? "refinancing" : "financing";
   if (product === "Child savings") return "childSavings";
+  if (product === "Free consultation") return "serviceConsultation";
+  if (product === "Insurance cost check") return "serviceCostCheck";
+  if (product === "Energy comparison") return "serviceEnergy";
+  if (product === "Investment advice") return "serviceInvestment";
   return null;
 }
 
 export function templateFor(db: DB, key: string, c: Customer, product?: Product): TemplateText {
   if (key === "offer" || key === "followUp") key = specialKey(c, product) ?? key;
   const t = db.settings.templates[key] ?? db.settings.templates.offer;
-  return render(t[c.language] ?? t.de, c, db.settings.senderName, product, db.knowledge.products.find((x) => x.name === product));
+  return render(t[c.language] ?? t.de, c, db.settings.senderName, product, db.knowledge.products.find((x) => x.name === product), db.settings.offerNote ?? "");
 }
 
 export interface Suggestion {
