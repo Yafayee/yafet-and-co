@@ -21,7 +21,8 @@ running cost.
 | Dashboard | Key figures, birthdays, strongest opportunities, replies, channel performance |
 | Customers | Search, filters (product held or missing, consent, life stage, no contact), add by hand |
 | Customer profile | Details, consent per channel, policies, recommendations, history, tasks, data export and deletion |
-| Opportunities | Every rule-found opportunity with status: open, contacted, won, dismissed |
+| Opportunities | Every rule-found opportunity (insurance products and services: free consultation, insurance cost check, energy comparison, investment advice) with status: open, contacted, won, dismissed |
+| Pilot | A small group of customers (start with 5) followed step by step: selected, contacted, replied, appointment, offer, won or not interested; counts per group, then the next group |
 | Approvals | Suggested product messages, only for customers who agreed to offers and outside the frequency limit |
 | Replies & tasks | Logged customer replies and follow-up tasks |
 | Campaigns | Greeting and product campaigns with a per-recipient send list and a mail-merge export |

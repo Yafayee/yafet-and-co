@@ -58,6 +58,7 @@ export function Shell({ children }: { children: ReactNode }) {
     { href: "/", label: t("Dashboard"), icon: LayoutDashboard },
     { href: "/customers/", label: t("Customers"), icon: Users },
     { href: "/opportunities/", label: t("Opportunities"), icon: Target },
+    { href: "/pilot/", label: t("Pilot"), icon: FlaskConical },
     { href: "/approvals/", label: t("Approvals"), icon: CheckCheck, badge: approvals },
     { href: "/inbox/", label: t("Replies & tasks"), icon: Inbox, badge: replies },
     { href: "/campaigns/", label: t("Campaigns"), icon: Megaphone },
