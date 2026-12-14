@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, CircleCheck, ExternalLink, Send } from "lucide-react";
+import { Check, CircleAlert, CircleCheck, Copy, ExternalLink, Send } from "lucide-react";
 import { useState } from "react";
 import { StatusChip } from "@/components/ui";
 import { fmtDate, todayIso } from "@/lib/dates";
@@ -35,6 +35,8 @@ export function EmailTest() {
   const via = db.settings.emailVia ?? "default";
   const [to, setTo] = useState(db.settings.testAddress ?? (via === "gmail" ? db.settings.gmailAddress ?? "" : ""));
   const [step, setStep] = useState<"idle" | "sent" | "failed">("idle");
+  const [copied, setCopied] = useState("");
+  const copy = (what: string, value: string) => { navigator.clipboard?.writeText(value).then(() => setCopied(what), () => setCopied("")); };
   const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to.trim());
   const text = {
     subject: t("Test from your CRM"),
@@ -63,7 +65,7 @@ export function EmailTest() {
           onChange={(e) => setTo(e.target.value)} onBlur={() => { const v = to.trim(); if (v !== (db.settings.testAddress ?? "")) update((d) => { d.settings.testAddress = v; }); }} />
         {valid ? (
           <a className="btn btn-primary" href={href} target={via === "default" ? undefined : "_blank"} rel="noopener noreferrer" data-testid="email-test-send"
-            onClick={() => { if (via === "webmail") navigator.clipboard?.writeText(me.email).catch(() => undefined); setStep("sent"); }}>
+            onClick={() => { if (via === "webmail") copy("to", me.email); setStep("sent"); }}>
             {via === "default" ? <Send className="h-4 w-4" /> : <ExternalLink className="h-4 w-4" />} {t("Send test email")}
           </a>
         ) : <button className="btn btn-primary" disabled>{t("Send test email")}</button>}
@@ -71,8 +73,15 @@ export function EmailTest() {
       {step === "sent" && (
         <div className="mt-3 rounded-md border border-primary/40 bg-night-2/60 p-3 text-sm" role="status">
           <p className="text-ink-2">{via === "webmail"
-            ? t("The webmail opened. If the message is not filled in, click New message there and paste: the address is copied. Press Send, then check your inbox.")
+            ? t("The webmail opened. If the message is not filled in, click New message there and paste the address, subject and text with the buttons below. Press Send, then check your inbox.")
             : t("A new message opened with everything filled in. Press Send there, wait a minute, then check your inbox.")}</p>
+          {via === "webmail" && (
+            <div className="mt-2 flex flex-wrap gap-2" data-testid="email-test-copy">
+              {([["to", "Copy address", me.email], ["subject", "Copy subject", text.subject], ["body", "Copy text", text.body]] as const).map(([k, l, v]) => (
+                <button key={k} type="button" className="btn" onClick={() => copy(k, v)}>{copied === k ? <Check className="h-4 w-4 text-good" /> : <Copy className="h-4 w-4" />} {t(l)}</button>
+              ))}
+            </div>
+          )}
           <p className="mt-2 font-medium text-white">{t("Did the test email arrive?")}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button className="btn" onClick={() => answer(true)}><CircleCheck className="h-4 w-4 text-good" /> {t("Yes, it arrived")}</button>

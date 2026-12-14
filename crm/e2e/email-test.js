@@ -33,6 +33,12 @@ const log = (...a) => console.log(...a);
     log(via, 'link ok:', ok, '| umlauts:', text.includes('Ä Ö Ü ß €'));
     if (!ok || !text.includes('Ä Ö Ü ß €')) log('FAILED test link for ' + via);
   }
+  // Webmail: the three copy buttons are there
+  await box.locator('input[type=email]').fill('ich@example.com');
+  { const [w] = await Promise.all([ctx.waitForEvent('page'), p.click('[data-testid=email-test-send]')]); await w.close(); }
+  const copies = await p.locator('[data-testid=email-test-copy] button').count();
+  log('webmail copy buttons:', copies);
+  if (copies !== 3) log('FAILED webmail test needs address, subject and text copy buttons');
   // Go back to Gmail, send, answer No, then Yes
   await p.click('[data-testid=email-via-gmail]'); await p.waitForTimeout(150);
   await box.locator('input[type=email]').fill('ich@example.com');
