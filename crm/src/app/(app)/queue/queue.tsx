@@ -7,9 +7,10 @@ import { useMemo, useState } from "react";
 import { Composer } from "@/components/composer";
 import { Avatar, Empty, PageHeader } from "@/components/ui";
 import { recordSent } from "@/lib/actions";
-import { audienceLabel, audienceMembers, bestChannel, birthdaysDue, fullName, initials, templateFor } from "@/lib/rules";
+import { audienceLabel, audienceMembers, bestChannel, birthdayKey, birthdaysDue, fullName, initials, templateFor } from "@/lib/rules";
 import { download, toCsv } from "@/lib/send";
 import { useStore } from "@/lib/store";
+import type { Customer } from "@/lib/types";
 import { t } from "@/lib/i18n";
 
 export function Queue() {
@@ -31,14 +32,15 @@ export function Queue() {
 
   if (!q) return <div className="card p-8 text-center"><p className="text-ink-2">{t("This campaign does not exist.")}</p><Link href="/campaigns/" className="btn btn-primary mt-4">{t("Back to campaigns")}</Link></div>;
 
+  const tpl = (c: Customer) => (isBirthday ? birthdayKey(db, c) : q.template);
   const emailPending = q.pending.filter((c) => bestChannel(c, q.channels) === "email");
   const exportMerge = () => {
-    const rows = [["First name", "Last name", "Email", "Subject", "Message"], ...emailPending.map((c) => { const t = templateFor(db, q.template, c, q.product); return [c.firstName, c.lastName, c.email, t.subject, t.body]; })];
+    const rows = [["First name", "Last name", "Email", "Subject", "Message"], ...emailPending.map((c) => { const t = templateFor(db, tpl(c), c, q.product); return [c.firstName, c.lastName, c.email, t.subject, t.body]; })];
     download(`${q.title.replace(/[^\w-]+/g, "-")}-email-list.csv`, toCsv(rows), "text/csv");
     update(() => {}, `Exported email list for "${q.title}" (${emailPending.length} recipients)`);
   };
   const markAll = () => {
-    update((d) => { for (const c of emailPending) recordSent(d, { customer: c, channel: "email", purpose: q.purpose, label: q.label, body: templateFor(d, q.template, c, q.product).body, product: q.product, campaignId: campaign?.id }); }, `Marked ${emailPending.length} emails as sent for "${q.title}"`);
+    update((d) => { for (const c of emailPending) recordSent(d, { customer: c, channel: "email", purpose: q.purpose, label: q.label, body: templateFor(d, isBirthday ? birthdayKey(d, c) : q.template, c, q.product).body, product: q.product, campaignId: campaign?.id }); }, `Marked ${emailPending.length} emails as sent for "${q.title}"`);
     setConfirm(false);
   };
 
@@ -70,7 +72,7 @@ export function Queue() {
                 <Avatar text={initials(c)} />
                 <Link href={`/customers/view/?id=${c.id}`} className="font-medium text-white hover:underline">{fullName(c)}</Link>
               </div>
-              <Composer key={c.id} collapsed customer={c} text={templateFor(db, q.template, c, q.product)} purpose={q.purpose} product={q.product} campaignId={campaign?.id} channels={q.channels} label={q.label} />
+              <Composer key={c.id} collapsed customer={c} text={templateFor(db, tpl(c), c, q.product)} purpose={q.purpose} product={q.product} campaignId={campaign?.id} channels={q.channels} label={q.label} />
             </article>
           ))}
           {q.pending.length > show && <button className="btn w-full" onClick={() => setShow(show + 25)}>{t("Show more ({n} remaining)", { n: q.pending.length - show })}</button>}

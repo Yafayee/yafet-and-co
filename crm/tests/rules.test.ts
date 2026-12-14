@@ -156,3 +156,22 @@ describe("service outcomes", () => {
     expect(d.customers[0].policies.map((p) => p.product)).toEqual(["Accident"]);
   });
 });
+
+describe("birthday greeting", () => {
+  it("adds the gift only for customers who agreed to offers, and the offer line when set", async () => {
+    const { birthdayKey, templateFor } = await import("@/lib/rules");
+    const yes = customer({ consent: { email: true, sms: false, whatsapp: false, marketing: true } });
+    const no = customer({ consent: { email: true, sms: false, whatsapp: false, marketing: false } });
+    const d = db([yes, no]);
+    expect(birthdayKey(d, yes)).toBe("birthdayGift");
+    expect(birthdayKey(d, no)).toBe("birthday");
+    const plain = templateFor(d, "birthdayGift", yes).body;
+    expect(plain).toContain("Geburtstagsgeschenk");
+    expect(plain).not.toContain("{offer}");
+    expect(plain).toContain("unverbindlich.\n\nMelden");
+    d.settings.offerNote = "Dazu 10 % Rabatt.";
+    expect(templateFor(d, "birthdayGift", yes).body).toContain("unverbindlich.\n\nDazu 10 % Rabatt.\n\nMelden");
+    d.settings.birthdayGift = false;
+    expect(birthdayKey(d, yes)).toBe("birthday");
+  });
+});

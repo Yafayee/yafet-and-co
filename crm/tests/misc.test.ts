@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { checkMessage } from "@/lib/compliance";
 import { newSession, open, seal } from "@/lib/crypto";
-import { age, daysToBirthday, daysUntil, parseIso } from "@/lib/dates";
+import { age, daysSinceBirthday, daysToBirthday, daysUntil, parseIso } from "@/lib/dates";
+import { afterEach, vi } from "vitest";
 import { setLang, t } from "@/lib/i18n";
 import { strength } from "@/lib/passphrase";
 import { assess } from "@/lib/rules";
@@ -149,5 +150,16 @@ describe("company webmail address", () => {
     expect(f.searchParams.get("lang")).toBe("de");
     expect(f.searchParams.get("mailto")).toContain("mailto:kunde%40example.com");
     expect(f.hash).toBe("#inbox");
+  });
+});
+
+describe("29 February birthdays", () => {
+  afterEach(() => vi.useRealTimers());
+  it("fall on 28 February in other years, like the birthday calendar", () => {
+    vi.useFakeTimers(); vi.setSystemTime(new Date(2027, 1, 28, 12));
+    expect(daysSinceBirthday("1992-02-29")).toBe(0);
+    expect(daysToBirthday("1992-02-29")).toBe(0);
+    vi.setSystemTime(new Date(2028, 1, 28, 12));
+    expect(daysToBirthday("1992-02-29")).toBe(1);
   });
 });

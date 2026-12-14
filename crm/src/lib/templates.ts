@@ -7,6 +7,11 @@ export const DEFAULT_TEMPLATES: Record<string, Template> = {
     de: { subject: "Alles Gute zum Geburtstag!", body: "Guten Tag {firstName} {lastName},\n\nzu Ihrem Geburtstag wünsche ich Ihnen alles Gute, viel Gesundheit und einen wunderschönen Tag.\n\nHerzliche Grüße\n{sender}" },
     en: { subject: "Happy birthday!", body: "Hello {firstName},\n\nHappy birthday! I wish you good health and a wonderful day.\n\nKind regards\n{sender}" },
   },
+  birthdayGift: {
+    label: "Birthday greeting with a gift", purpose: "birthday",
+    de: { subject: "Alles Gute zum Geburtstag!", body: "Guten Tag {firstName} {lastName},\n\nzu Ihrem Geburtstag wünsche ich Ihnen alles Gute, viel Gesundheit und einen wunderschönen Tag.\n\nAls kleines Geburtstagsgeschenk biete ich Ihnen einen kostenlosen Check an: Ich sehe mir Ihre Versicherungen sowie Ihre Strom- und Gaskosten an und zeige Ihnen, wo Sie besser abgesichert sein oder sparen können. Ganz unverbindlich.\n\n{offer}\n\nMelden Sie sich einfach, wenn Sie Interesse haben.\n\nHerzliche Grüße\n{sender}" },
+    en: { subject: "Happy birthday!", body: "Hello {firstName},\n\nHappy birthday! I wish you good health and a wonderful day.\n\nAs a small birthday gift, I would like to offer you a free check: I will look at your insurance and your electricity and gas costs and show you where you could be better covered or save. With no obligation.\n\n{offer}\n\nJust let me know if you are interested.\n\nKind regards\n{sender}" },
+  },
   christmas: {
     label: "Christmas greeting", purpose: "holiday",
     de: { subject: "Frohe Weihnachten", body: "Guten Tag {firstName} {lastName},\n\nich wünsche Ihnen und Ihrer Familie frohe Weihnachten, erholsame Feiertage und einen guten Rutsch ins neue Jahr. Vielen Dank für Ihr Vertrauen.\n\nHerzliche Grüße\n{sender}" },
@@ -84,6 +89,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoLockMin: 15,
   senderName: "Ihr CP Consulting Team",
   followUpAfterBirthday: true,
+  birthdayGift: true,
   lastBackup: "",
   checks: {},
   seenBuild: "",

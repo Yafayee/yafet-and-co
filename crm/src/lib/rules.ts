@@ -353,6 +353,9 @@ export function audienceMembers(db: DB, a: Audience, channels: Channel[], purpos
   });
 }
 
+/** The birthday text for a customer: with the gift line only for those who agreed to offers. */
+export const birthdayKey = (db: DB, c: Customer) => (db.settings.birthdayGift !== false && canMarket(c) && db.settings.templates.birthdayGift ? "birthdayGift" : "birthday");
+
 /** Customers whose birthday is today or was in the last three days and who have not been greeted yet. */
 export function birthdaysDue(db: DB): Customer[] {
   const greeted = new Set(db.events.filter((e) => e.kind === "sent" && e.purpose === "birthday" && (daysAgo(e.date) ?? 99) <= 10).map((e) => e.customerId));
