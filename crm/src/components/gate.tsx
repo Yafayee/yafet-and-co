@@ -1,6 +1,6 @@
 "use client";
 
-import { FlaskConical, KeyRound, Lock, ShieldCheck, Upload } from "lucide-react";
+import { FlaskConical, KeyRound, Lock, ShieldCheck, Upload, Fingerprint } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { LangSwitch } from "@/components/ui";
 import { MIN_LENGTH, strength } from "@/lib/passphrase";
@@ -138,11 +138,20 @@ export function Gate({ children }: { children: ReactNode }) {
     const submit = (e: FormEvent) => { e.preventDefault(); run(async () => explain(await s.unlock(pass), "That passphrase is not right.")); };
     return (
       <Frame title={t("Unlock your workspace")} subtitle={t("Your customer data is encrypted in this browser.")}>
-        <form onSubmit={submit} className="mt-6 space-y-4">
-          <label className="block"><span className="label">{t("Passphrase")}</span><PassInput className="input mt-1" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="current-password" autoFocus required /></label>
+        {s.quickAvailable && (
+          <div className="mt-6 space-y-2">
+            <button type="button" className="btn btn-primary w-full" disabled={busy} data-testid="quick-unlock" autoFocus
+              onClick={() => run(async () => explain(await s.unlockQuick(), "That passphrase is not right."))}>
+              <Fingerprint className="h-4 w-4" /> {busy ? t("Unlocking") : t("Unlock with fingerprint or PIN")}
+            </button>
+            <p className="text-center text-xs text-mute">{t("or with your passphrase:")}</p>
+          </div>
+        )}
+        <form onSubmit={submit} className={s.quickAvailable ? "mt-2 space-y-4" : "mt-6 space-y-4"}>
+          <label className="block"><span className="label">{t("Passphrase")}</span><PassInput className="input mt-1" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="current-password" autoFocus={!s.quickAvailable} required /></label>
           {error && <p className="text-sm text-bad" role="alert">{t(error)}</p>}
           {waiting}
-          <button className="btn btn-primary w-full" disabled={busy || wait > 0}><Lock className="h-4 w-4" /> {busy ? t("Unlocking") : t("Unlock")}</button>
+          <button className={`btn w-full ${s.quickAvailable ? "" : "btn-primary"}`} disabled={busy || wait > 0}><Lock className="h-4 w-4" /> {busy ? t("Unlocking") : t("Unlock")}</button>
         </form>
         <div className="mt-4 space-y-2 border-t border-line/60 pt-4">
           {demoButton}

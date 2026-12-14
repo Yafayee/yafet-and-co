@@ -35,6 +35,7 @@ export function CodeBox({ code, onDone, note }: { code: string; onDone: () => vo
 }
 
 const PROBLEM: Record<string, string> = {
+  twofactor: "The passkey is already required as a second factor, which is stricter. Switch that off first if you prefer quick unlock.",
   wrong: "The current passphrase is not right.",
   passkey: "The passkey was not confirmed.",
   failed: "The change could not be saved, so nothing was changed. Check that the browser has free storage and try again.",
@@ -98,6 +99,17 @@ export function SecurityPanel() {
           </div>
           {!security.passkey && !security.recovery && <p className="text-xs text-mute">{t("Create a recovery code first. It is the only way back in if the passkey is lost.")}</p>}
           {security.passkey && <p className="text-xs text-mute">{t("Backup files made from now on also need the passkey, or the recovery code.")}</p>}
+        </section>
+
+        <section className="space-y-3 md:col-span-2 border-t border-line/60 pt-4" data-testid="quick-section">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-white"><Fingerprint className="h-4 w-4 text-primary" aria-hidden /> {t("Unlock with fingerprint or PIN")} <StatusChip tone={security.quick ? "good" : "mute"}>{security.quick ? t("On") : t("Off")}</StatusChip></h3>
+          <p className="text-xs text-mute">{t("The easiest safe way in: unlock with your fingerprint, face or the PIN of this computer (Windows Hello, Touch ID), without typing the passphrase. The passphrase and the recovery code keep working as the other ways in. It works only on this computer, and only for you.")}</p>
+          <div className="flex flex-wrap gap-2">
+            {security.quick
+              ? <button className="btn" disabled={busy || !pass} onClick={() => act(() => s.disableQuick(pass), "Quick unlock switched off. Unlock with the passphrase again.", "Your recovery code was renewed. The previous code no longer works.")}>{t("Switch quick unlock off")}</button>
+              : <button className="btn btn-primary" disabled={busy || !pass || !can || security.passkey} onClick={() => act(() => s.enableQuick(pass), "Quick unlock is on. Next time, click \"Unlock with fingerprint or PIN\".")}>{t("Switch quick unlock on")}</button>}
+          </div>
+          {!security.recovery && <p className="text-xs text-warn">{t("Also create a recovery code above. If this computer breaks, the code is the way back in.")}</p>}
         </section>
 
         <section className="md:col-span-2 border-t border-line/60 pt-4">
