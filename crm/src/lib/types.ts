@@ -7,13 +7,23 @@ export const PRODUCTS: Product[] = [
   "Home financing", "Child savings",
 ];
 
+/**
+ * Services offered besides insurance products. A customer does not "hold"
+ * them; they are offered once, and the outcome is kept like an opportunity.
+ */
+export const SERVICES: Product[] = ["Free consultation", "Insurance cost check", "Energy comparison", "Investment advice"];
+
 export const PRODUCT_DE: Record<string, string> = {
+  "Free consultation": "ein kostenloses Beratungsgespräch", "Insurance cost check": "ein kostenloser Versicherungs-Check",
+  "Energy comparison": "ein kostenloser Strom- und Gasvergleich", "Investment advice": "eine Beratung zu Geldanlage und Vermögensaufbau",
   Health: "Krankenversicherung", Life: "Lebensversicherung", Household: "Haushaltsversicherung",
   Liability: "Haftpflichtversicherung", Car: "Kfz-Versicherung", Accident: "Unfallversicherung",
   "Legal protection": "Rechtsschutzversicherung", Pension: "private Pensionsvorsorge", Disability: "Berufsunfähigkeitsversicherung",
   "Home financing": "Immobilienfinanzierung", "Child savings": "Kindervorsorge",
 };
 export const PRODUCT_EN: Record<string, string> = {
+  "Free consultation": "a free consultation", "Insurance cost check": "a free insurance cost check",
+  "Energy comparison": "a free electricity and gas comparison", "Investment advice": "advice on investing and building wealth",
   Health: "health insurance", Life: "life insurance", Household: "household insurance",
   Liability: "personal liability insurance", Car: "car insurance", Accident: "accident insurance",
   "Legal protection": "legal protection insurance", Pension: "a private pension plan", Disability: "occupational disability insurance",
@@ -162,6 +172,8 @@ export interface Settings {
   checks: Record<string, boolean>;
   /** Version of the app last seen in this workspace, to notice updates. */
   seenBuild: string;
+  /** Optional line with a special offer, inserted where a message says {offer}. Empty: the line is left out. */
+  offerNote?: string;
   /** Hide the screen while the window is not in focus. */
   privacyScreen?: boolean;
   /** How email links open: the computer's mail program, or Gmail in the browser. */

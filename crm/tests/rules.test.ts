@@ -102,3 +102,44 @@ describe("renewals", () => {
     expect(renewals(db([c])).map((r) => [r.product, r.days])).toEqual([["Household", -10], ["Car", 40]]);
   });
 });
+
+describe("services besides insurance", () => {
+  it("invites prospects and long-silent customers to a free consultation, but not recent contacts", async () => {
+    const { assessServices } = await import("@/lib/rules");
+    const prospect = customer({ kind: "prospect" });
+    const silent = customer();
+    const recent = customer();
+    const d = db([prospect, silent, recent], { events: [{ id: "e1", customerId: recent.id, date: daysFromNow(-30), ts: 1, kind: "call", text: "Anruf" }] });
+    const status = (c: typeof prospect) => assessServices(d, c).find((a) => a.product === "Free consultation");
+    expect(status(prospect)).toMatchObject({ status: "offer", confidence: "high" });
+    expect(status(silent)).toMatchObject({ status: "offer", confidence: "medium" });
+    expect(status(recent)?.status).toBe("skip");
+  });
+  it("rates investment advice by work and income, and skips people in training", async () => {
+    const { assessServices } = await import("@/lib/rules");
+    const inv = (over: Parameters<typeof customer>[0]) => assessServices(db([]), customer(over)).find((a) => a.product === "Investment advice");
+    expect(inv({ employment: "employed", income: "over4000" })).toMatchObject({ status: "offer", confidence: "high" });
+    expect(inv({ employment: "self", income: "under1500" })).toMatchObject({ status: "offer", confidence: "medium" });
+    expect(inv({ employment: "student" })?.status).toBe("skip");
+  });
+  it("adds services to the opportunities after the insurance offers, and they reach the approvals", async () => {
+    const { opportunitiesFor, suggestions } = await import("@/lib/rules");
+    const c = customer({ kind: "prospect", housing: "rent" });
+    const d = db([c]);
+    const products = opportunitiesFor(d, c).map((o) => o.product);
+    expect(products).toEqual(expect.arrayContaining(["Free consultation", "Insurance cost check", "Energy comparison", "Investment advice"]));
+    // A dismissed service is not suggested again.
+    const d2 = db([c], { opp: Object.fromEntries(opportunitiesFor(d, c).map((o) => [o.key, { status: "dismissed" as const, date: "2026-01-01" }])) });
+    expect(suggestions(d2).list).toHaveLength(0);
+  });
+  it("fills the special-offer line, or leaves the line out when none is set", async () => {
+    const { templateFor } = await import("@/lib/rules");
+    const c = customer({ language: "de" });
+    const none = templateFor(db([c]), "offer", c, "Energy comparison");
+    expect(none.subject).toContain("Strom und Gas");
+    expect(none.body).not.toContain("{offer}");
+    expect(none.body).not.toMatch(/\n\n\n/);
+    const d = db([c]); d.settings.offerNote = "Als Dankeschön ist der Vergleich für Sie kostenlos.";
+    expect(templateFor(d, "offer", c, "Energy comparison").body).toContain("Als Dankeschön ist der Vergleich für Sie kostenlos.");
+  });
+});

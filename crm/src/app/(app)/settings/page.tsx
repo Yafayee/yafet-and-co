@@ -92,6 +92,11 @@ export default function SettingsPage() {
                 <span className="mt-1 block text-xs text-mute">{t("Each email opens as a new message in this Gmail account, already filled in. You check it and press Send in Gmail. You must be signed in to this account in this browser.")}</span>
               </label>
             )}
+            <label className="block"><span className="label">{t("Special offer (optional)")}</span>
+              <textarea className="input mt-1 min-h-16" data-testid="offer-note" defaultValue={db.settings.offerNote ?? ""} placeholder={t("e.g. As a thank-you, the first consultation and the comparison are free of charge for you.")}
+                onBlur={(e) => { const v = e.target.value.trim(); if (v !== (db.settings.offerNote ?? "")) update((d) => { d.settings.offerNote = v; }, v ? "Special offer line changed" : "Special offer line removed"); }} />
+              <span className="mt-1 block text-xs text-mute">{t("Appears in the service messages where {offer} stands. Leave empty for none. Discounts and special conditions may need OVB's approval: check before you use them.")}</span>
+            </label>
             <Toggle checked={db.settings.followUpAfterBirthday} onChange={() => update((d) => { d.settings.followUpAfterBirthday = !d.settings.followUpAfterBirthday; })} label={t("Suggest a product follow-up one week after a birthday greeting")} />
             <p className="text-xs text-mute">{t("Product messages are only ever suggested for customers who agreed to offers. Greetings need an agreed channel. These two rules cannot be switched off.")}</p>
           </div>
@@ -106,7 +111,7 @@ export default function SettingsPage() {
             <label className="block"><span className="label">{t("Subject (email only)")}</span><input key={`s${tKey}${lang}${tpl[lang].subject}`} className="input mt-1" defaultValue={tpl[lang].subject} onBlur={(e) => { if (e.target.value !== tpl[lang].subject) setTemplate("subject", e.target.value); }} /></label>
             <label className="block"><span className="label">{t("Text")}</span><textarea key={`b${tKey}${lang}${tpl[lang].body.length}`} className="input mt-1 min-h-44 leading-relaxed" defaultValue={tpl[lang].body} onBlur={(e) => { if (e.target.value !== tpl[lang].body) setTemplate("body", e.target.value); }} /></label>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-mute">Placeholders: {"{firstName} {lastName} {product} {sender}"}</p>
+              <p className="text-xs text-mute">Placeholders: {"{firstName} {lastName} {product} {sender} {offer}"}</p>
               {DEFAULT_TEMPLATES[tKey] && <button className="text-xs text-primary hover:underline" onClick={() => update((d) => { d.settings.templates[tKey][lang] = { ...DEFAULT_TEMPLATES[tKey][lang] }; })}>{t("Reset this text")}</button>}
             </div>
           </div>
