@@ -143,3 +143,16 @@ describe("services besides insurance", () => {
     expect(templateFor(d, "offer", c, "Energy comparison").body).toContain("Als Dankeschön ist der Vergleich für Sie kostenlos.");
   });
 });
+
+describe("service outcomes", () => {
+  it("records a won service without adding a policy", async () => {
+    const { setOpp } = await import("@/lib/actions");
+    const c = customer();
+    const d = db([c]);
+    setOpp(d, c.id, "Energy comparison", "won");
+    expect(d.opp[`${c.id}|Energy comparison`].status).toBe("won");
+    expect(d.customers[0].policies).toHaveLength(0);
+    setOpp(d, c.id, "Accident", "won");
+    expect(d.customers[0].policies.map((p) => p.product)).toEqual(["Accident"]);
+  });
+});

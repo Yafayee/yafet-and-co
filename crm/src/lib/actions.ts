@@ -1,7 +1,7 @@
 import { todayIso } from "./dates";
 import { fullName, oppKey } from "./rules";
 import { uid } from "./send";
-import type { Channel, CrmEvent, Customer, DB, OppStatus, Product, Purpose } from "./types";
+import { SERVICES, type Channel, type CrmEvent, type Customer, type DB, type OppStatus, type Product, type Purpose } from "./types";
 
 /** Helpers that change a draft copy of the database. Use inside `update(...)`. */
 
@@ -25,7 +25,8 @@ export function setOpp(d: DB, customerId: string, product: Product, status: OppS
   const key = oppKey(customerId, product);
   if (status === "open") { delete d.opp[key]; return; }
   d.opp[key] = { status, date: todayIso() };
-  if (status === "won") {
+  // A service (consultation, comparison, advice) is not a policy: winning it only records the outcome.
+  if (status === "won" && !SERVICES.includes(product)) {
     const c = d.customers.find((x) => x.id === customerId);
     if (c && !c.policies.some((p) => p.product === product)) {
       c.policies.push({ id: uid(), product, number: "", since: todayIso(), premium: 0 });
