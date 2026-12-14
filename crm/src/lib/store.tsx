@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { addRecovery, checkPass, rotate, deleteEnvelope, isEnvelope, loadEnvelope, newSession, open, openWithRecovery, passkeyOf, saveEnvelope, seal, setPassphrase, type Envelope, type Session } from "./crypto";
+import { addQuick, openWithQuick, quickOf, removeQuick, addRecovery, checkPass, rotate, deleteEnvelope, isEnvelope, loadEnvelope, newSession, open, openWithRecovery, passkeyOf, saveEnvelope, seal, setPassphrase, type Envelope, type QuickSlot, type Session } from "./crypto";
 import { askPasskey, createPasskey } from "./passkey";
 import { recordFail, recordOk, waitMs } from "./throttle";
 import { demoDb } from "./demo";
@@ -38,7 +38,15 @@ interface Store {
   /** "busy" means the workspace is already open in another tab or window of this browser. */
   unlock: (pass: string) => Promise<OpenResult>;
   /** Which extra protections the open workspace has. */
-  security: { passkey: boolean; recovery: boolean };
+  security: { passkey: boolean; recovery: boolean; quick: boolean };
+  /** The stored workspace can be opened with a passkey alone (fingerprint, face or device PIN). */
+  quickAvailable: boolean;
+  /** Opens with the passkey alone. "passkey" means it was cancelled or is not on this device. */
+  unlockQuick: () => Promise<OpenResult>;
+  /** Quick unlock on: the passkey alone opens the workspace; the passphrase stays as the other way in. */
+  enableQuick: (pass: string) => Promise<LockChange | { status: "unsupported" | "cancelled" | "twofactor" }>;
+  /** Quick unlock off. The data moves to a fresh key, so a copied passkey lock stops fitting. */
+  disableQuick: (pass: string) => Promise<LockChange>;
   /**
    * Opens with the recovery code and sets a new passphrase. With `fileText` a
    * backup file is recovered instead of the workspace stored in this browser.
@@ -77,6 +85,8 @@ function normalise(db: DB): DB {
   return out;
 }
 
+const secure = (s: Session) => ({ passkey: Boolean(s.pass.passkey), recovery: Boolean(s.recovery), quick: Boolean(s.quick) });
+
 const Ctx = createContext<Store | null>(null);
 export function useStore(): Store {
   const s = useContext(Ctx);
@@ -95,8 +105,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [weakPass, setWeakPass] = useState(false);
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const session = useRef<Session | null>(null);
-  const [security, setSecurity] = useState({ passkey: false, recovery: false });
-  const started = (s: Session) => { session.current = s; setSecurity({ passkey: Boolean(s.pass.passkey), recovery: Boolean(s.recovery) }); };
+  const [security, setSecurity] = useState({ passkey: false, recovery: false, quick: false });
+  const [quickAvailable, setQuickAvailable] = useState(false);
+  const started = useCallback((s: Session) => { session.current = s; setSecurity(secure(s)); }, []);
   const release = useRef<(() => void) | null>(null);
   /**
    * Only one tab may have the workspace open, because two tabs would each save
@@ -124,7 +135,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const start = (s: Status) => { const l = storedLang(); if (l !== "en") setLanguage(l); setStatus(s); };
-    loadEnvelope().then((e) => start(e ? "locked" : "setup")).catch(() => start("setup"));
+    loadEnvelope().then((e) => { setQuickAvailable(Boolean(e && quickOf(e))); start(e ? "locked" : "setup"); }).catch(() => start("setup"));
   }, [setLanguage]);
 
   const flush = useCallback(async () => {
@@ -166,8 +177,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     catch { setSaved("error"); throw new Error("not saved"); }
     session.current = next; dbRef.current = audited; setDb(audited);
     dirty.current = false; setSaved("saved");
-    setSecurity({ passkey: Boolean(next.pass.passkey), recovery: Boolean(next.recovery) });
+    setSecurity(secure(next)); setQuickAvailable(Boolean(next.quick));
     return result;
+  }, []);
+  /**
+   * A fresh data key drops the quick-unlock lock. Where quick unlock was on and
+   * stays wanted, the passkey is asked once more to lock the new key as well;
+   * if that is cancelled, quick unlock is simply off afterwards.
+   */
+  const keepQuick = useCallback(async (n: Session, q?: QuickSlot) => {
+    if (!q || n.quick) return;
+    const prf = await askPasskey(q.id, q.salt);
+    if (prf) await addQuick(n, { id: q.id, salt: q.salt, prf });
   }, []);
   /** Checks the current passphrase (asking the passkey when one is required). */
   const verify = useCallback(async (pass: string): Promise<{ ok: true; passkey?: { id: string; salt: string; prf: Uint8Array<ArrayBuffer> } } | { ok: false; status: "wrong" | "passkey" }> => {
@@ -188,7 +209,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       session.current = null;
       release.current?.();
       const blank = emptyDb(); dbRef.current = blank; setDb(blank);
-      loadEnvelope().then((e) => setStatus(e ? "locked" : "setup")).catch(() => setStatus("setup"));
+      loadEnvelope().then((e) => { setQuickAvailable(Boolean(e && quickOf(e))); setStatus(e ? "locked" : "setup"); }).catch(() => setStatus("setup"));
     };
     if (!wasWorkspace) return done();
     if (timer.current) clearTimeout(timer.current);
@@ -197,8 +218,49 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [flush]);
 
   const store = useMemo<Store>(() => ({
-    status, mode, db, saved, update, lock, weakPass, persisted, lang, setLanguage, security,
-    openDemo: () => { session.current = null; setSecurity({ passkey: false, recovery: false }); enter(demoDb(), "demo"); },
+    status, mode, db, saved, update, lock, weakPass, persisted, lang, setLanguage, security, quickAvailable,
+    openDemo: () => { session.current = null; setSecurity({ passkey: false, recovery: false, quick: false }); enter(demoDb(), "demo"); },
+    unlockQuick: async () => {
+      const env = await loadEnvelope();
+      const q = env && quickOf(env);
+      if (!env || !q) return "wrong";
+      const prf = await askPasskey(q.id, q.salt);
+      if (!prf) return "passkey";
+      let opened: { session: Session; value: DB };
+      try { opened = await openWithQuick<DB>(env, prf); } catch { return "passkey"; }
+      if (!(await claim())) return "busy";
+      // Read again after claiming: another tab may have saved meanwhile.
+      const fresh = await loadEnvelope();
+      if (fresh && fresh.savedAt !== env.savedAt) { try { opened = await openWithQuick<DB>(fresh, prf); } catch { release.current?.(); return "passkey"; } }
+      recordOk();
+      started(opened.session);
+      const next = normalise(opened.value);
+      next.audit.unshift({ ts: Date.now(), action: "Workspace unlocked with the passkey" });
+      keep();
+      enter(next, "workspace");
+      dirty.current = true; flush();
+      return "ok";
+    },
+    enableQuick: async (pass) => {
+      const s = session.current;
+      if (!s) return { status: "wrong" };
+      // With the passkey already required as a second factor, a passkey-only door would undo that.
+      if (s.pass.passkey) return { status: "twofactor" };
+      if (!(await checkPass(s, pass))) return { status: "wrong" };
+      const made = await createPasskey("CRM workspace");
+      if (typeof made === "string") return { status: made };
+      try { await relock("Quick unlock with passkey switched on", (n) => addQuick(n, made)); return { status: "ok" }; }
+      catch { return { status: "failed" }; }
+    },
+    disableQuick: async (pass) => {
+      if (!session.current?.quick) return { status: "wrong" };
+      const v = await verify(pass);
+      if (!v.ok) return { status: v.status };
+      try {
+        const code = await relock("Quick unlock with passkey switched off", async (n) => { const had = Boolean(n.recovery); removeQuick(n); await rotate(n, pass, v.passkey); return had ? addRecovery(n) : undefined; });
+        return { status: "ok", code };
+      } catch { return { status: "failed" }; }
+    },
     createWorkspace: async (pass) => {
       if (!(await claim())) throw new Error("busy");
       const s = await newSession(pass);
@@ -257,7 +319,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const v = await verify(current);
       if (!v.ok) return { status: v.status };
       try {
-        const code = await relock("Passphrase changed", async (n) => { const had = Boolean(n.recovery); await rotate(n, next, v.passkey); return had ? addRecovery(n) : undefined; });
+        const code = await relock("Passphrase changed", async (n) => { const had = Boolean(n.recovery), q = n.quick; await rotate(n, next, v.passkey); await keepQuick(n, q); return had ? addRecovery(n) : undefined; });
         setWeakPass(strength(next).level === "weak");
         return { status: "ok", code };
       } catch { return { status: "failed" }; }
@@ -268,7 +330,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const had = Boolean(session.current?.recovery);
       try {
         // Replacing a code withdraws the old one, so the data key is renewed as well.
-        const code = await relock(had ? "Recovery code replaced" : "Recovery code created", async (n) => { if (had) await rotate(n, pass, v.passkey); return addRecovery(n); });
+        const code = await relock(had ? "Recovery code replaced" : "Recovery code created", async (n) => { if (had) { const q = n.quick; await rotate(n, pass, v.passkey); await keepQuick(n, q); } return addRecovery(n); });
         return { status: "ok", code };
       } catch { return { status: "failed" }; }
     },
@@ -276,7 +338,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (session.current?.pass.passkey) return { status: "wrong" }; // with a passkey the code is the only way back in
       const v = await verify(pass);
       if (!v.ok) return { status: v.status };
-      try { await relock("Recovery code removed", (n) => rotate(n, pass)); return { status: "ok" }; }
+      try { await relock("Recovery code removed", async (n) => { const q = n.quick; await rotate(n, pass); await keepQuick(n, q); }); return { status: "ok" }; }
       catch { return { status: "failed" }; }
     },
     enablePasskey: async (pass) => {
@@ -330,7 +392,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       await deleteEnvelope();
       const blank = emptyDb(); dbRef.current = blank; setDb(blank); setStatus("setup");
     },
-  }), [status, mode, db, saved, update, lock, flush, weakPass, persisted, keep, lang, setLanguage, claim, security, relock, verify]);
+  }), [status, mode, db, saved, update, lock, flush, weakPass, persisted, keep, lang, setLanguage, claim, security, relock, verify, quickAvailable, keepQuick, started]);
 
   // Save before the tab closes, and lock after a period without activity.
   useEffect(() => {

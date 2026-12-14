@@ -23,4 +23,5 @@ run fill-in.js "$BASE" "$OUT/data" "$OUT/shots"
 run webmail.js "$BASE" "$OUT/data" "$OUT/shots"
 run agenda.js "$BASE" "$OUT/data" "$OUT/shots"
 run quick-update.js "$BASE" "$OUT/data" "$OUT/shots"
+run quick-unlock.js "$BASE" "$OUT/data" "$OUT/shots"
 [ "$FAIL" = 0 ] && echo "ALL BROWSER TESTS PASSED" || { echo "SOME BROWSER TESTS FAILED, see $OUT"; exit 1; }

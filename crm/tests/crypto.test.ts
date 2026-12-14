@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addRecovery, b64, checkPass, isEnvelope, ITERATIONS, looksLikeCode, newSession, open, openWithRecovery, passkeyOf, random, removeRecovery, rotate, seal, setPassphrase, unb64, type EnvelopeV1, type EnvelopeV2 } from "@/lib/crypto";
+import { addQuick, addRecovery, b64, openWithQuick, quickOf, checkPass, isEnvelope, ITERATIONS, looksLikeCode, newSession, open, openWithRecovery, passkeyOf, random, removeRecovery, rotate, seal, setPassphrase, unb64, type EnvelopeV1, type EnvelopeV2 } from "@/lib/crypto";
 
 const PASS = "blauer Tisch Wolke 47 Fenster";
 const secret = { name: "Müller", n: 42 };
@@ -139,3 +139,34 @@ describe("renewing the data key", () => {
   });
 });
 
+
+describe("quick unlock with a passkey alone", () => {
+  const passkey = { id: "cred-q", salt: b64(random(32)), prf: random(32) };
+  it("opens with the passkey's secret only, while the passphrase keeps working", async () => {
+    const s = await newSession(PASS);
+    await addQuick(s, passkey);
+    const env = await seal(s, secret);
+    expect(quickOf(env)).toEqual({ id: "cred-q", salt: passkey.salt });
+    expect(isEnvelope(env)).toBe(true);
+    expect((await openWithQuick(env, passkey.prf)).value).toEqual(secret);
+    expect((await open(PASS, env)).value).toEqual(secret);
+    await expect(openWithQuick(env, random(32))).rejects.toBeTruthy();
+  });
+  it("keeps the quick lock across a reopen and drops it with a fresh data key", async () => {
+    const s = await newSession(PASS);
+    await addQuick(s, passkey);
+    const env = await seal(s, secret);
+    const reopened = await open(PASS, env);
+    expect(reopened.session.quick).toBeDefined();
+    const oldQuick = env.quick!;
+    await rotate(reopened.session, PASS);
+    const after = await seal(reopened.session, { name: "new" });
+    expect(after.quick).toBeUndefined();
+    // A quick lock copied from before the renewal does not fit the new data.
+    await expect(openWithQuick({ ...after, quick: oldQuick }, passkey.prf)).rejects.toBeTruthy();
+  });
+  it("rejects a malformed quick lock in a file", async () => {
+    const env = await seal(await newSession(PASS), secret);
+    expect(isEnvelope({ ...env, quick: { salt: "x" } })).toBe(false);
+  });
+});

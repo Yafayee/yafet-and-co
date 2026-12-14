@@ -22,9 +22,11 @@ type Bytes = Uint8Array<ArrayBuffer>;
 export interface EnvelopeV1 { v: 1; app: "cp-crm"; iter: number; salt: string; iv: string; data: string; savedAt: number }
 export interface PassSlot { salt: string; iter: number; iv: string; key: string; passkey?: { id: string; salt: string } }
 export interface RecoverySlot { salt: string; iv: string; key: string }
-export interface EnvelopeV2 { v: 2; app: "cp-crm"; pass: PassSlot; recovery?: RecoverySlot; iv: string; data: string; savedAt: number }
+/** Quick unlock: the data key locked by a passkey alone (fingerprint, face or device PIN). */
+export interface QuickSlot { id: string; salt: string; iv: string; key: string }
+export interface EnvelopeV2 { v: 2; app: "cp-crm"; pass: PassSlot; recovery?: RecoverySlot; quick?: QuickSlot; iv: string; data: string; savedAt: number }
 export type Envelope = EnvelopeV1 | EnvelopeV2;
-export interface Session { dek: CryptoKey; pass: PassSlot; recovery?: RecoverySlot }
+export interface Session { dek: CryptoKey; pass: PassSlot; recovery?: RecoverySlot; quick?: QuickSlot }
 /** The passkey to mix into the passphrase key: its id, the salt it is asked with, and its answer. */
 export interface PasskeySecret { id: string; salt: string; prf: Bytes }
 
@@ -74,7 +76,7 @@ export async function newSession(pass: string): Promise<Session> {
 export async function seal(s: Session, value: unknown): Promise<EnvelopeV2> {
   const iv = random(12);
   const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: DATA_AAD }, s.dek, enc(JSON.stringify(value)));
-  return { v: 2, app: "cp-crm", pass: s.pass, ...(s.recovery ? { recovery: s.recovery } : {}), iv: b64(iv), data: b64(new Uint8Array(data)), savedAt: Date.now() };
+  return { v: 2, app: "cp-crm", pass: s.pass, ...(s.recovery ? { recovery: s.recovery } : {}), ...(s.quick ? { quick: s.quick } : {}), iv: b64(iv), data: b64(new Uint8Array(data)), savedAt: Date.now() };
 }
 async function read<T>(env: EnvelopeV2, dek: CryptoKey): Promise<T> {
   const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(env.iv), additionalData: DATA_AAD }, dek, unb64(env.data));
@@ -83,6 +85,25 @@ async function read<T>(env: EnvelopeV2, dek: CryptoKey): Promise<T> {
 
 /** The passkey this stored workspace asks for, if any. */
 export const passkeyOf = (env: Envelope) => (env.v === 2 ? env.pass.passkey ?? null : null);
+/** The passkey that opens this stored workspace on its own, if quick unlock is on. */
+export const quickOf = (env: Envelope) => (env.v === 2 && env.quick ? { id: env.quick.id, salt: env.quick.salt } : null);
+
+/**
+ * The passkey's secret is 32 random bytes that the device releases only after
+ * fingerprint, face or PIN, so it is a strong key on its own. It is stretched
+ * with HKDF under its own label, apart from the passphrase+passkey lock.
+ */
+const quickKek = (prf: Bytes, salt: Bytes) => hkdf(prf, salt, "cp-crm:2:quick");
+export async function addQuick(s: Session, passkey: PasskeySecret): Promise<void> {
+  s.quick = { id: passkey.id, salt: passkey.salt, ...(await wrap(s.dek, await quickKek(passkey.prf, unb64(passkey.salt)), "quick")) };
+}
+export function removeQuick(s: Session): void { delete s.quick; }
+/** Opens with the passkey alone. Throws when the passkey's answer does not fit or the data was altered. */
+export async function openWithQuick<T>(env: Envelope, prf: Bytes): Promise<{ session: Session; value: T }> {
+  if (env.v !== 2 || !env.quick) throw new Error("no quick unlock");
+  const dek = await unwrap(env.quick, await quickKek(prf, unb64(env.quick.salt)), "quick");
+  return { session: { dek, pass: env.pass, recovery: env.recovery, quick: env.quick }, value: await read<T>(env, dek) };
+}
 
 /**
  * Throws when the passphrase (or passkey answer) is wrong or the data was altered.
@@ -101,14 +122,14 @@ export async function open<T>(pass: string, env: Envelope, prf?: Bytes): Promise
   const dek = await unwrap(env.pass, await passKek(pass, unb64(env.pass.salt), env.pass.iter, pk ? prf : undefined), "pass");
   const value = await read<T>(env, dek);
   const slot = env.pass.iter < ITERATIONS ? await passSlot(dek, pass, pk && prf ? { ...pk, prf } : undefined) : env.pass;
-  return { session: { dek, pass: slot, recovery: env.recovery }, value };
+  return { session: { dek, pass: slot, recovery: env.recovery, quick: env.quick }, value };
 }
 
 /** Opens with the recovery code. The passphrase slot is left as it is; set a new passphrase afterwards. */
 export async function openWithRecovery<T>(code: string, env: Envelope): Promise<{ session: Session; value: T }> {
   if (env.v !== 2 || !env.recovery) throw new Error("no recovery code");
   const dek = await unwrap(env.recovery, await recoveryKek(code, unb64(env.recovery.salt)), "recovery");
-  return { session: { dek, pass: env.pass, recovery: env.recovery }, value: await read<T>(env, dek) };
+  return { session: { dek, pass: env.pass, recovery: env.recovery, quick: env.quick }, value: await read<T>(env, dek) };
 }
 
 /** True when this passphrase (and passkey answer) opens the session's passphrase lock. */
@@ -126,12 +147,13 @@ export async function setPassphrase(s: Session, pass: string, passkey?: PasskeyS
  * Used whenever a way of opening is withdrawn or strengthened: a changed
  * passphrase, a replaced or removed recovery code, a newly required passkey.
  * Without this, a lock copied from an older backup file would still fit the
- * data saved afterwards. Any recovery code is dropped; create a new one.
+ * data saved afterwards. Any recovery code and quick unlock are dropped.
  */
 export async function rotate(s: Session, pass: string, passkey?: PasskeySecret): Promise<void> {
   s.dek = await crypto.subtle.generateKey(AES, true, ["encrypt", "decrypt"]);
   s.pass = await passSlot(s.dek, pass, passkey);
   delete s.recovery;
+  delete s.quick;
 }
 /** Creates (or replaces) the recovery code and returns it for the user to write down. It is not stored. */
 export async function addRecovery(s: Session): Promise<string> {
@@ -150,7 +172,8 @@ export function isEnvelope(x: unknown): x is Envelope {
   const slot = (v: unknown) => { const k = v as Record<string, unknown> | null; return Boolean(k && typeof k === "object" && typeof k.salt === "string" && typeof k.iv === "string" && typeof k.key === "string"); };
   const pass = e.pass as PassSlot | undefined;
   // The number of rounds is bounded so that a prepared file cannot freeze the browser.
-  return e.v === 2 && slot(pass) && typeof pass!.iter === "number" && pass!.iter >= 100_000 && pass!.iter <= 20_000_000 && (e.recovery === undefined || slot(e.recovery));
+  return e.v === 2 && slot(pass) && typeof pass!.iter === "number" && pass!.iter >= 100_000 && pass!.iter <= 20_000_000 && (e.recovery === undefined || slot(e.recovery))
+    && (e.quick === undefined || (slot(e.quick) && typeof (e.quick as QuickSlot).id === "string"));
 }
 
 function idb(): Promise<IDBDatabase> {
