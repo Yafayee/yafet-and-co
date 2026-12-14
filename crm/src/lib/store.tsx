@@ -171,6 +171,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!before) throw new Error("No workspace open");
     const next: Session = { ...before };
     const result = await change(next);
+    // The change can wait on a passkey prompt. If the workspace was locked (or reopened) meanwhile,
+    // the data in memory is no longer this session's: saving now would overwrite the stored customers.
+    if (session.current !== before) throw new Error("not saved");
     const audited = { ...dbRef.current, audit: [{ ts: Date.now(), action }, ...dbRef.current.audit].slice(0, 500) };
     if (timer.current) clearTimeout(timer.current);
     try { await saveEnvelope(await seal(next, audited)); }
