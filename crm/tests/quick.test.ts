@@ -102,6 +102,9 @@ describe("quick update does not pick the wrong person", () => {
     expect(run("Herr Beispiel verheiratet").lines[0].customer?.lastName).toBe("Beispiel");
     expect(run("Jörg: ledig").lines[0].customer?.lastName).toBe("Müller");
     expect(run("Beispiel Kfz").lines[0].customer?.lastName).toBe("Beispiel");
+    expect(run("Jörg Tel 0660 7654321").lines[0].customer?.lastName).toBe("Müller");
+    expect(run("Müller, Einwilligung WhatsApp").lines[0].customer?.lastName).toBe("Müller");
+    expect(run("Beispiel Email beispiel@example.com").lines[0].customer?.lastName).toBe("Beispiel");
   });
   it("reads car liability as the car product, not as owning a car", () => {
     expect(labels("Anna Muster hat Kfz-Haftpflicht")).toEqual(["Has product: Car"]);

@@ -25,6 +25,8 @@ const MARITAL = { single: "Single", partner: "Lives with a partner", married: "M
 const WORK = { employed: "Employed", self: "Self-employed", student: "Student or apprentice", retired: "Retired" } as const;
 
 const TITLES = /^(herr|frau|hr|fr|mr|mrs|ms|dr|mag|ing|di|prof)\.?$/i;
+/** Words that start a fact but mean nothing alone ("Tel 0660 …", "Einwilligung WhatsApp"): never a name. */
+const FACT_START = /^(tel|telefon|phone|handy|mobil|geb|geboren|born|geburtsdatum|notiz|note|bemerkung|beruf|occupation|job|einwilligung|zustimmung|consent|kein|keine|keinen|ohne|nicht|interessent|prospect|kunde|kundin|customer|werbung|newsletter|e-?mail|whats-?app|sms|hat|ist|has|is)$/;
 /**
  * Whether a capitalised word right before (or after) the matched name looks like
  * another name: not a title such as "Herr", and not a fact the quick update understands.
@@ -37,7 +39,7 @@ function otherName(line: string, name: string, byLast: boolean): boolean {
   if (at < 0) return false;
   const nameLike = (w: string | undefined) => {
     const x = bare(w ?? "");
-    return Boolean(x) && /^\p{Lu}/u.test(x) && !TITLES.test(x) && understand(x, PRODUCTS) === null;
+    return Boolean(x) && /^\p{Lu}/u.test(x) && !TITLES.test(x) && !FACT_START.test(norm(x)) && understand(x, PRODUCTS) === null;
   };
   const after = words[at + target.length - 1];
   // "Peter Huber": a name before the surname. "Anna Schmidt": a name after the first name.
