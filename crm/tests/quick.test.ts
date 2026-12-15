@@ -93,3 +93,18 @@ describe("quick update in plain words", () => {
     expect(cs[0]).toMatchObject({ children: "yes", kids: [2019] });
   });
 });
+
+describe("quick update does not pick the wrong person", () => {
+  it("needs the full name when another name stands beside a known one", () => {
+    expect(run("Peter Beispiel verheiratet").lines[0].customer).toBeNull();
+    expect(run("Beispiel, Peter: verheiratet").lines[0].customer).toBeNull();
+    expect(run("Jörg Schmidt ledig").lines[0].customer).toBeNull();
+    expect(run("Herr Beispiel verheiratet").lines[0].customer?.lastName).toBe("Beispiel");
+    expect(run("Jörg: ledig").lines[0].customer?.lastName).toBe("Müller");
+    expect(run("Beispiel Kfz").lines[0].customer?.lastName).toBe("Beispiel");
+  });
+  it("reads car liability as the car product, not as owning a car", () => {
+    expect(labels("Anna Muster hat Kfz-Haftpflicht")).toEqual(["Has product: Car"]);
+    expect(labels("Anna Muster hat Auto-Haftpflicht")).toEqual(["Has product: Car"]);
+  });
+});

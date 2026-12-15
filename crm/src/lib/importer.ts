@@ -26,12 +26,13 @@ const HINTS: [RegExp, Field][] = [
   [/market|(^|[^r])werb|newsletter|angebot.*(einwill|consent)/i, "Marketing consent"],
   [/mail/i, "Email"],
   [/^tel|telefon|phone|mobil|handy/i, "Phone"],
+  // Before the date of birth: "Geburtsjahr Kinder" is about the children, not the customer.
+  [/(kind|child).*(geb|jahr|birth|year)|(geb|jahr|birth|year).*(kind|child)/i, "Children birth years"],
   [/geburt|^geb|birth|dob/i, "Date of birth"],
   [/stra(ß|ss)e|street|adresse|address|anschrift/i, "Street"],
   [/plz|post.?(code|leitzahl)|zip/i, "Postcode"],
   [/^ort$|city|stadt|wohnort/i, "City"],
   [/wohnsit|wohnform|wohnverh|housing|^miete|eigentum|eigenheim/i, "Housing"],
-  [/(kind|child).*(geb|jahr|birth|year)|(geb|jahr|birth|year).*(kind|child)/i, "Children birth years"],
   [/kind|child/i, "Children"],
   [/einkommen|income|gehalt|netto|verdienst|salary/i, "Net income per month"],
   [/familienstand|marital|ehe|verheiratet|partner/i, "Marital status"],
@@ -141,6 +142,28 @@ export function parsePhone(v: Cell): string {
   return s.length >= 9 && s.length <= 16 ? s : "";
 }
 
+/**
+ * Reads a euro amount written the Austrian or the English way: "45,90", "1.200",
+ * "1.234,50", "€ 1,234.50", "89". A dot followed by exactly three digits is a
+ * thousands separator; otherwise the last dot or comma marks the cents.
+ */
+export function parseAmount(v: Cell): number {
+  if (typeof v === "number") return Number.isFinite(v) && v > 0 ? v : 0;
+  let s = str(v).replace(/[^\d.,]/g, "");
+  if (!s) return 0;
+  const lastDot = s.lastIndexOf("."), lastComma = s.lastIndexOf(",");
+  if (lastDot >= 0 && lastComma >= 0) {
+    const dec = lastDot > lastComma ? "." : ",";
+    s = s.split(dec === "." ? "," : ".").join("").replace(",", ".");
+  } else if (lastComma >= 0) {
+    s = /^\d{1,3}(,\d{3}){2,}$/.test(s) ? s.replace(/,/g, "") : s.replace(/,(?=.*,)/g, "").replace(",", ".");
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(s)) {
+    s = s.replace(/\./g, "");
+  }
+  const n = Number(s);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
 const YES = /^(ja|j|yes|y|1|true|wahr|x|ok|✓|✔)$/i;
 const NO = /^(nein|n|no|0|false|falsch|-|)$/i;
 export const parseYes = (v: Cell) => (typeof v === "boolean" ? v : YES.test(str(v)));
@@ -150,8 +173,9 @@ const PRODUCT_WORDS: [RegExp, Product][] = [
   [/berufsunf|^bu$|disab|erwerbsunf/i, "Disability"],
   [/leben|life|ableben|risiko/i, "Life"],
   [/haushalt|household|hausrat|eigenheim|wohn/i, "Household"],
+  // Before liability: "Kfz-Haftpflicht" and "Autohaftpflicht" are car insurance, not personal liability.
+  [/kfz|auto|\bcar\b|motor|fahrzeug/i, "Car"],
   [/haftpflicht|liabil/i, "Liability"],
-  [/kfz|auto|car|motor|fahrzeug/i, "Car"],
   [/unfall|accident/i, "Accident"],
   [/kindervorsorge|kinder|child/i, "Child savings"],
   [/finanzierung|kredit|hypothek|darlehen|financing|mortgage|loan/i, "Home financing"],
@@ -289,7 +313,7 @@ export function convert(rows: Cell[][], mapping: Field[], existing: Customer[], 
 
     const { products, unknown } = parseProducts(get(r, "Products"), known);
     if (unknown.length) note(`Unknown product "${unknown.join(", ")}" ignored.`);
-    const premium = Number(str(get(r, "Premium per month")).replace(/[^\d.,]/g, "").replace(",", ".")) || 0;
+    const premium = parseAmount(get(r, "Premium per month"));
     const policies: Policy[] = products.map((product) => ({
       id: uid(), product,
       number: products.length === 1 ? str(get(r, "Policy number")) : "",

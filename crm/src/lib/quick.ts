@@ -1,7 +1,7 @@
 import { todayIso } from "./dates";
 import { parseDate, parseEmployment, parseIncome, parseMarital, parsePhone, parseProducts } from "./importer";
 import { uid } from "./send";
-import { INCOME_LABEL, type Consent, type Customer, type Product } from "./types";
+import { INCOME_LABEL, PRODUCTS, type Consent, type Customer, type Product } from "./types";
 
 /**
  * Quick update: the user types what they know in plain words, one customer
@@ -24,6 +24,28 @@ const CHANNELS: [RegExp, keyof Consent, string][] = [
 const MARITAL = { single: "Single", partner: "Lives with a partner", married: "Married" } as const;
 const WORK = { employed: "Employed", self: "Self-employed", student: "Student or apprentice", retired: "Retired" } as const;
 
+const TITLES = /^(herr|frau|hr|fr|mr|mrs|ms|dr|mag|ing|di|prof)\.?$/i;
+/**
+ * Whether a capitalised word right before (or after) the matched name looks like
+ * another name: not a title such as "Herr", and not a fact the quick update understands.
+ */
+function otherName(line: string, name: string, byLast: boolean): boolean {
+  const words = line.split(/\s+/).filter(Boolean);
+  const bare = (w: string) => w.replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, "");
+  const target = norm(name.trim()).split(/\s+/);
+  const at = words.findIndex((_, i) => target.every((t, j) => norm(bare(words[i + j] ?? "")) === t));
+  if (at < 0) return false;
+  const nameLike = (w: string | undefined) => {
+    const x = bare(w ?? "");
+    return Boolean(x) && /^\p{Lu}/u.test(x) && !TITLES.test(x) && understand(x, PRODUCTS) === null;
+  };
+  const after = words[at + target.length - 1];
+  // "Peter Huber": a name before the surname. "Anna Schmidt": a name after the first name.
+  // "Huber, Peter": a name after the surname and a comma.
+  if (byLast) return nameLike(words[at - 1]) || (/,$/.test(after) && nameLike(words[at + target.length]));
+  return nameLike(words[at + target.length]) && !/[,:]$/.test(after);
+}
+
 /** Finds the customer a line is about: by customer number, or by first and last name in either order. */
 function findCustomer(line: string, customers: Customer[]): { hit: Customer | null; ambiguous: Customer[]; rest: string } {
   const n = norm(line);
@@ -43,7 +65,13 @@ function findCustomer(line: string, customers: Customer[]): { hit: Customer | nu
   if (both.length === 1) return { hit: both[0], ambiguous: [], rest: strip([both[0].firstName, both[0].lastName]) };
   if (both.length > 1) return { hit: null, ambiguous: both, rest: line };
   const one = customers.filter((c) => has(c.lastName) || has(c.firstName));
-  if (one.length === 1) return { hit: one[0], ambiguous: [], rest: strip([has(one[0].lastName) ? one[0].lastName : one[0].firstName]) };
+  if (one.length === 1) {
+    const c = one[0], byLast = has(c.lastName), name = byLast ? c.lastName : c.firstName;
+    // One name alone is enough only when no other name stands beside it: "Peter Huber" is not Anna Huber,
+    // and "Anna Schmidt" is not Anna Huber.
+    if (otherName(line, name, byLast)) return { hit: null, ambiguous: [], rest: line };
+    return { hit: c, ambiguous: [], rest: strip([name]) };
+  }
   return { hit: null, ambiguous: one, rest: line };
 }
 
@@ -98,7 +126,7 @@ function understand(raw: string, products: Product[]): QuickChange[] | null {
   }
 
   // Car ownership ("hat ein Auto", "kein Auto"); "Kfz" alone is the product
-  if (/\b(auto|car|pkw|fahrzeug)\b/.test(s) && !/versicher|insurance/.test(s)) return [{ label: `Owns a car: ${neg ? "no" : "yes"}`, apply: (c) => { c.ownsCar = neg ? "no" : "yes"; } }];
+  if (/\b(auto|car|pkw|fahrzeug)\b/.test(s) && !/versicher|insurance|haftpflicht|liabil|kasko/.test(s)) return [{ label: `Owns a car: ${neg ? "no" : "yes"}`, apply: (c) => { c.ownsCar = neg ? "no" : "yes"; } }];
 
   // Work and income
   if (/netto|einkommen|income|gehalt|verdient|earns|€|eur\b/.test(s)) {

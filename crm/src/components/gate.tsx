@@ -8,6 +8,8 @@ import { useStore, type OpenResult } from "@/lib/store";
 import { PassInput } from "@/components/pass-input";
 import { waitMs } from "@/lib/throttle";
 import { t } from "@/lib/i18n";
+import { loadEnvelope } from "@/lib/crypto";
+import { fmtDateTime } from "@/lib/dates";
 
 function Frame({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   const { lang, setLanguage } = useStore();
@@ -51,6 +53,8 @@ export function Gate({ children }: { children: ReactNode }) {
     check();
   }, []);
   const [confirmText, setConfirmText] = useState("");
+  // The backup the user already agreed to restore although it is older than the data in this browser.
+  const [olderOk, setOlderOk] = useState("");
   const file = useRef<HTMLInputElement>(null);
 
   if (framed) return <main className="flex min-h-screen items-center justify-center p-6 text-center text-sm text-ink-2">{t("For your protection this application does not run inside another website. Open it directly in its own tab.")}</main>;
@@ -69,6 +73,20 @@ export function Gate({ children }: { children: ReactNode }) {
     : r === "passkey" ? "The passkey was not confirmed. Try again, or use your recovery code if the passkey is lost."
     : r === "wait" ? "Too many wrong attempts. Wait a moment before trying again."
     : wrong;
+  /**
+   * Restoring replaces the workspace in this browser. When the backup is older than what is stored
+   * here, anything entered since would be lost, so the first press only warns and a second one restores.
+   */
+  const olderWarning = async (f: File, text: string): Promise<string | undefined> => {
+    let saved = 0;
+    try { const v = (JSON.parse(text) as { savedAt?: unknown }).savedAt; saved = typeof v === "number" ? v : 0; } catch { return undefined; }
+    const here = await loadEnvelope().catch(() => null);
+    if (!here || !saved || saved >= here.savedAt) return undefined;
+    const id = `${f.name}|${f.size}|${saved}`;
+    if (olderOk === id) return undefined;
+    setOlderOk(id);
+    return t("This backup was saved on {a}, but the workspace in this browser was last saved on {b}. Restoring replaces it, and everything entered since the backup will be lost. Press the button again to restore anyway.", { a: fmtDateTime(saved), b: fmtDateTime(here.savedAt) });
+  };
   const waiting = wait > 0 && <p className="text-sm text-warn" role="status">{t("Too many wrong attempts. Next try possible in {n} seconds.", { n: wait })}</p>;
   const demoButton = (
     <button type="button" className="btn w-full" onClick={s.openDemo}><FlaskConical className="h-4 w-4" /> {t("Open the demo with invented customers")}</button>
@@ -78,7 +96,10 @@ export function Gate({ children }: { children: ReactNode }) {
     const submit = (e: FormEvent) => { e.preventDefault(); run(async () => {
       const f = file.current?.files?.[0];
       if (!f) return "Choose your backup file first.";
-      return explain(await s.restore(await f.text(), pass), "The file or the passphrase is not right.");
+      const text = await f.text();
+      const older = await olderWarning(f, text);
+      if (older) return older;
+      return explain(await s.restore(text, pass), "The file or the passphrase is not right.");
     }); };
     return (
       <Frame title={t("Restore from a backup")} subtitle={t("This replaces the workspace stored in this browser.")}>
@@ -101,7 +122,11 @@ export function Gate({ children }: { children: ReactNode }) {
       if (st.level === "weak") return st.hint;
       if (pass !== pass2) return "The two passphrases do not match.";
       let text: string | undefined;
-      if (fromFile) { const f = file.current?.files?.[0]; if (!f) return "Choose your backup file first."; text = await f.text(); }
+      if (fromFile) {
+        const f = file.current?.files?.[0]; if (!f) return "Choose your backup file first."; text = await f.text();
+        const older = await olderWarning(f, text);
+        if (older) return older;
+      }
       return explain(await s.recover(code, pass, text), "That recovery code is not right, or no recovery code was set up.");
     }); };
     return (
