@@ -17,7 +17,9 @@ export const bestChannel = (c: Customer, among?: Channel[]): Channel | null =>
   allowedChannels(c).find((ch) => !among || among.includes(ch)) ?? null;
 
 /** Product offers need marketing consent and at least one agreed, reachable channel. */
-export const canMarket = (c: Customer) => c.consent.marketing && allowedChannels(c).length > 0;
+/** Agreed to offers and has not unsubscribed since. */
+export const wantsOffers = (c: Customer) => c.consent.marketing && !c.optOut;
+export const canMarket = (c: Customer) => wantsOffers(c) && allowedChannels(c).length > 0;
 
 /**
  * Cross-selling rules. Plain, explainable rules decide who is eligible for
@@ -290,10 +292,24 @@ function specialKey(c: Customer, product?: Product): string | null {
   return null;
 }
 
+/** The opt-out line every offer must carry (§ 174 TKG): a free and easy way to refuse further offers. */
+export const OPT_OUT = {
+  de: "Sie möchten keine Angebote mehr von mir erhalten? Antworten Sie einfach mit „Abmelden“.",
+  en: "Prefer not to receive offers from me? Simply reply \"Unsubscribe\".",
+};
+
+/** Adds the sender details and the opt-out line under an offer message. */
+export function offerFooter(body: string, lang: "de" | "en", details = ""): string {
+  const lines = [details.trim(), OPT_OUT[lang]].filter(Boolean).join("\n");
+  return `${body.trimEnd()}\n\n--\n${lines}`;
+}
+
 export function templateFor(db: DB, key: string, c: Customer, product?: Product): TemplateText {
   if (key === "offer" || key === "followUp") key = specialKey(c, product) ?? key;
   const t = db.settings.templates[key] ?? db.settings.templates.offer;
-  return render(t[c.language] ?? t.de, c, db.settings.senderName, product, db.knowledge.products.find((x) => x.name === product), db.settings.offerNote ?? "");
+  const out = render(t[c.language] ?? t.de, c, db.settings.senderName, product, db.knowledge.products.find((x) => x.name === product), db.settings.offerNote ?? "");
+  // Offers, and the birthday greeting with a gift, are advertising: they carry who sends them and how to refuse more.
+  return t.purpose === "marketing" || key === "birthdayGift" ? { ...out, body: offerFooter(out.body, c.language, db.settings.senderDetails) } : out;
 }
 
 export interface Suggestion {
@@ -343,13 +359,13 @@ export function audienceLabel(a: Audience): string {
 export function audienceMembers(db: DB, a: Audience, channels: Channel[], purpose: Purpose, skipCap = false): Customer[] {
   return db.customers.filter((c) => {
     if (!bestChannel(c, channels)) return false;
-    if (purpose === "marketing" && !c.consent.marketing) return false;
+    if (purpose === "marketing" && !wantsOffers(c)) return false;
     // The frequency limit applies to campaigns as well as to single suggestions.
     if (purpose === "marketing" && !skipCap) { const since = daysSinceMarketing(db.events, c.id); if (since !== null && since < db.settings.capDays) return false; }
     if (a === "all") return true;
-    if (a === "marketing") return c.consent.marketing;
+    if (a === "marketing") return wantsOffers(c);
     const kind = a.slice(0, a.indexOf(":")), p = a.slice(a.indexOf(":") + 1);
-    return c.consent.marketing && (kind === "has" ? hasProduct(c, p) : !hasProduct(c, p));
+    return wantsOffers(c) && (kind === "has" ? hasProduct(c, p) : !hasProduct(c, p));
   });
 }
 

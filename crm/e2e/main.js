@@ -89,6 +89,7 @@ const log = (...a) => console.log(...a);
   const link = p.locator('article a:has-text("Send via")').first();
   const href = await link.getAttribute('href');
   await link.evaluate(a => { a.addEventListener('click', e => e.preventDefault()); a.click(); });
+  await p.click('button:has-text("Yes, sent")');
   await p.waitForTimeout(300);
   log('approvals shown', n1, 'badge', badge1, '->', await p.locator('nav a:has-text("Approvals") span.rounded-full').first().innerText(), '| href', decodeURIComponent(href).slice(0, 120).replace(/\n/g, ' '));
 
@@ -112,6 +113,7 @@ const log = (...a) => console.log(...a);
   log('queue:', await p.locator('h1 + p').innerText());
   const ql = p.locator('article a:has-text("Send via")').first();
   await ql.evaluate(a => { a.addEventListener('click', e => e.preventDefault()); a.click(); });
+  if (await p.locator('button:has-text("Yes, sent")').count()) await p.click('button:has-text("Yes, sent")');
   await p.waitForTimeout(300);
   log('queue after 1 send:', await p.locator('h1 + p').innerText());
   await p.screenshot({ path: shots + '/e_queue.png' });

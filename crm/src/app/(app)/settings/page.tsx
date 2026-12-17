@@ -94,6 +94,12 @@ export default function SettingsPage() {
               </label>
             )}
             <EmailTest key={db.settings.emailVia ?? "default"} />
+            <label className="block"><span className="label">{t("Sender details under offer messages")}</span>
+              <textarea className="input mt-1 min-h-16" data-testid="sender-details" defaultValue={db.settings.senderDetails ?? ""} placeholder={t("e.g. Yafet Teshome, OVB Allfinanz, phone +43 …, register number …")}
+                onBlur={(e) => { const v = e.target.value.trim(); if (v !== (db.settings.senderDetails ?? "")) update((d) => { d.settings.senderDetails = v; }, "Sender details changed"); }} />
+              <span className="mt-1 block text-xs text-mute">{t("Every offer message ends with these details and a line telling the customer how to refuse more offers (reply \"Abmelden\"). The law requires both. Ask OVB which details they want here.")}</span>
+            </label>
+            <Toggle checked={db.settings.autoFollowUps !== false} onChange={() => update((d) => { d.settings.autoFollowUps = d.settings.autoFollowUps === false; })} label={t("After an offer, remind me after 4 days and plan a call after 8 days if there is no reply")} />
             <label className="block"><span className="label">{t("Special offer (optional)")}</span>
               <textarea className="input mt-1 min-h-16" data-testid="offer-note" defaultValue={db.settings.offerNote ?? ""} placeholder={t("e.g. As a thank-you, the first consultation and the comparison are free of charge for you.")}
                 onBlur={(e) => { const v = e.target.value.trim(); if (v !== (db.settings.offerNote ?? "")) update((d) => { d.settings.offerNote = v; }, v ? "Special offer line changed" : "Special offer line removed"); }} />
