@@ -176,6 +176,8 @@ export interface Template { label: string; purpose: Purpose; de: TemplateText; e
 
 export interface Settings {
   capDays: number;
+  /** How many things the Today list shows at most. */
+  todayMax?: number;
   autoLockMin: number;
   senderName: string;
   followUpAfterBirthday: boolean;
