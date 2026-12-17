@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { convert, guessMapping, parseCsv, parseDate, parseEmployment, parseHousing, parseIncome, parseKids, parseMarital, parsePhone, parseProducts } from "@/lib/importer";
+import { convert, guessMapping, parseAmount, parseCsv, parseDate, parseEmployment, parseHousing, parseIncome, parseKids, parseMarital, parsePhone, parseProducts } from "@/lib/importer";
 import { customer } from "./helpers";
 
 const header = ["Vorname", "Nachname", "E-Mail", "Telefon", "Geburtsdatum", "Produkte", "Polizzennummer", "E-Mail Einwilligung", "Werbung Einwilligung"];
@@ -178,5 +178,26 @@ describe("a customer list exported from the company's own system", () => {
     const mm = guessMapping(["First name", "Full name"]);
     expect(mm).toEqual(["First name", "Full name"]);
     expect(convert([["Anna", "Anna Muster"]], mm, [], "f.csv").create[0]).toMatchObject({ firstName: "Anna", lastName: "Muster" });
+  });
+});
+
+describe("defects found in the December 2026 review", () => {
+  it("reads car liability as car insurance, not personal liability", () => {
+    for (const w of ["Kfz-Haftpflicht", "KFZ Haftpflicht", "Autohaftpflicht", "Auto-Haftpflicht", "Car liability"]) expect(parseProducts(w).products).toEqual(["Car"]);
+    for (const w of ["Haftpflicht", "Privathaftpflicht", "Betriebshaftpflicht"]) expect(parseProducts(w).products).toEqual(["Liability"]);
+  });
+  it("reads premiums in Austrian and English number formats", () => {
+    expect(parseAmount("45,90")).toBe(45.9);
+    expect(parseAmount("1.200")).toBe(1200);
+    expect(parseAmount("1.234,50")).toBe(1234.5);
+    expect(parseAmount("€ 1,234.50")).toBe(1234.5);
+    expect(parseAmount("45.90")).toBe(45.9);
+    expect(parseAmount(89.5)).toBe(89.5);
+    expect(parseAmount("")).toBe(0);
+    const map = guessMapping(["Vorname", "Nachname", "Produkte", "Prämie"]);
+    expect(convert([["Anna", "Muster", "Leben", "1.200"]], map, [], "f.csv").create[0].policies[0].premium).toBe(1200);
+  });
+  it("does not take a children's birth year column for the customer's date of birth", () => {
+    expect(guessMapping(["Vorname", "Nachname", "Geburtsjahr Kinder", "Geburtsdatum"])).toEqual(["First name", "Last name", "Children birth years", "Date of birth"]);
   });
 });

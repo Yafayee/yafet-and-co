@@ -135,6 +135,16 @@ const log = (...a) => console.log(...a);
   await p.waitForSelector('nav');
   await p.click('nav a:has-text("Customers")'); await p.waitForSelector('tbody tr');
   log('after restore:', await p.locator('h1 + p').innerText());
+  // Restoring an older backup over newer data in this browser warns first and needs a second press.
+  await p.click('aside button:has-text("Lock workspace")'); await p.waitForSelector('button:has-text("Unlock")');
+  await p.click('button:has-text("Restore from a backup")');
+  await p.setInputFiles('input[type=file]', bpath);
+  await p.fill('input[type=password]', PASS); await p.click('button:has-text("Restore")');
+  await p.waitForSelector('[role=alert]:has-text("everything entered since the backup will be lost")');
+  log('older backup warning shown');
+  await p.click('button:has-text("Restore")'); await p.waitForSelector('nav');
+  await p.click('nav a:has-text("Customers")'); await p.waitForSelector('tbody tr');
+  log('after second press:', await p.locator('h1 + p').innerText());
 
   // 11. xlsx import (updates nothing, adds 20)
   await p.click('nav a:has-text("Import")');
