@@ -33,6 +33,8 @@ const log = (...a) => console.log(...a);
   log('after No:', await count(), 'of', n0);
   if (await count() !== n0) log('FAILED "No, not sent" still recorded the message');
   await send();
+  // Editing the draft after it was opened must not change what is recorded.
+  await first.locator('textarea').first().fill('ZZ-EDITED-AFTER-SEND');
   await p.click('button:has-text("Yes, sent")'); await p.waitForTimeout(300);
   log('after Yes:', await count(), 'of', n0);
   if (await count() >= n0) log('FAILED "Yes, sent" did not record the message');
@@ -48,6 +50,9 @@ const log = (...a) => console.log(...a);
   await p.click('nav a:has-text("Customers")');
   await p.click(`a:has-text("${name}")`);
   await p.waitForSelector('[data-testid=unsubscribe]');
+  const hist = await p.evaluate(() => document.body.textContent);
+  log('history keeps the opened text:', hist.includes('Haftpflicht'), '| edited text recorded:', hist.includes('ZZ-EDITED'));
+  if (hist.includes('ZZ-EDITED')) log('FAILED edited text was recorded instead of the sent one');
   // 4. Unsubscribe stops offers for this customer.
   await p.click('[data-testid=unsubscribe]');
   await p.waitForSelector('[data-testid=opted-out]');

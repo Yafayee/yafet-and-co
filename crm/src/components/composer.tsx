@@ -32,7 +32,8 @@ export function Composer({ customer, text, purpose, label, product, campaignId, 
   const [copied, setCopied] = useState("");
   const [pasteHint, setPasteHint] = useState<"" | "copied" | "failed">("");
   // Opening the mail app is not sending: the message is only recorded once the user says it went out.
-  const [asking, setAsking] = useState(false);
+  // What was opened in the mail or messaging app; "Yes, sent" records exactly this, even if the draft is edited afterwards.
+  const [asking, setAsking] = useState<{ channel: Channel; body: string } | null>(null);
 
   if (!channel) return <p className="text-sm text-mute">{t("No agreed channel with contact details for this customer.")}</p>;
   const href = sendLink(customer, channel, { subject, body }, db.settings);
@@ -46,7 +47,7 @@ export function Composer({ customer, text, purpose, label, product, campaignId, 
   // The note to paste is only shown once the text is really on the clipboard.
   const copyLong = () => { if (!navigator.clipboard) { setPasteHint("failed"); return; } navigator.clipboard.writeText(body).then(() => setPasteHint("copied"), () => setPasteHint("failed")); };
   const untested = channel === "email" && !(db.settings.emailTest?.via === via && db.settings.emailTest.ok);
-  const onSend = () => update((d) => { recordSent(d, { customer, channel, purpose, label, body, product, campaignId }); also?.(d); }, `${label} to ${fullName(customer)} via ${CHANNEL_LABEL[channel]}`);
+  const onSend = (sent: { channel: Channel; body: string } = { channel, body }) => update((d) => { recordSent(d, { customer, channel: sent.channel, purpose, label, body: sent.body, product, campaignId }); also?.(d); }, `${label} to ${fullName(customer)} via ${CHANNEL_LABEL[sent.channel]}`);
 
   return (
     <div>
@@ -76,7 +77,7 @@ export function Composer({ customer, text, purpose, label, product, campaignId, 
             <ExternalLink className="h-4 w-4" /> {t("Send via company webmail")}
           </button>
         ) : (
-          <a className="btn btn-primary" href={href} target={newTab ? "_blank" : undefined} rel="noopener noreferrer" onClick={() => { if (long) copyLong(); setAsking(true); }}>
+          <a className="btn btn-primary" href={href} target={newTab ? "_blank" : undefined} rel="noopener noreferrer" onClick={() => { if (long) copyLong(); setAsking({ channel, body }); }}>
             <ExternalLink className="h-4 w-4" /> {t("Send via {ch}", { ch: t(CHANNEL_LABEL[channel]) })}
           </a>
         )}
@@ -84,8 +85,8 @@ export function Composer({ customer, text, purpose, label, product, campaignId, 
       {asking && (
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-primary/40 bg-night-2/60 px-3 py-2 text-sm" role="status" data-testid="sent-confirm">
           <span className="text-ink-2">{t("Did you send it?")}</span>
-          <button type="button" className="btn btn-primary" onClick={() => { setAsking(false); onSend(); }}><Check className="h-4 w-4" /> {t("Yes, sent")}</button>
-          <button type="button" className="btn" onClick={() => setAsking(false)}>{t("No, not sent")}</button>
+          <button type="button" className="btn btn-primary" onClick={() => { setAsking(null); onSend(asking); }}><Check className="h-4 w-4" /> {t("Yes, sent")}</button>
+          <button type="button" className="btn" onClick={() => setAsking(null)}>{t("No, not sent")}</button>
         </div>
       )}
       {pasteHint === "copied" && <p className="mt-2 text-xs text-warn" role="status">{t("This is a long message. The text is also copied: if it is cut off in the email, delete it there and paste.")}</p>}
