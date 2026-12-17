@@ -30,7 +30,7 @@ export function AgendaItem({ task, customer, showCustomer = true }: { task: Task
     <li data-testid="agenda-item">
     <div className="flex items-start gap-1">
       <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-md px-2 py-2 hover:bg-white/5">
-        <input type="checkbox" className="mt-1 h-4 w-4 accent-[#2b8cee]" checked={task.done} onChange={() => update((d) => { const x = d.tasks.find((y) => y.id === task.id); if (x) x.done = !x.done; })} />
+        <input type="checkbox" className="mt-1 h-4 w-4 accent-[#2b8cee]" checked={task.done} onChange={() => update((d) => { const x = d.tasks.find((y) => y.id === task.id); if (!x) return; x.done = !x.done; if (x.done) x.doneDate = todayIso(); else delete x.doneDate; })} />
         <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${task.kind && task.kind !== "task" ? "text-primary" : "text-mute"}`} aria-label={t(task.kind === "call" ? "Call" : task.kind === "meeting" ? "Meeting" : "Task")} />
         <span className="min-w-0 flex-1">
           <span className={`block text-sm ${task.done ? "text-mute line-through" : "text-white"}`}>{task.title}</span>
