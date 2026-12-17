@@ -166,7 +166,7 @@ export function CustomerList() {
                               <ChannelIcon channel={ch} /><span className="sr-only">{CHANNEL_LABEL[ch]} {c.consent[ch] ? "agreed" : "not agreed"}</span>
                             </span>
                           ))}
-                          <span className={`text-xs ${c.consent.marketing ? "text-good" : "text-mute"}`}>{c.consent.marketing ? t("Offers") : t("Service only")}</span>
+                          <span className={`text-xs ${c.optOut ? "text-warn" : c.consent.marketing ? "text-good" : "text-mute"}`}>{c.optOut ? t("Unsubscribed") : c.consent.marketing ? t("Offers") : t("Service only")}</span>
                         </div>
                       </td>
                       <td className="td whitespace-nowrap">{b === null ? <span className="text-mute">{t("Not known")}</span> : <>{fmtDayMonth(c.dob)}<span className="block text-xs text-mute">{b === 0 ? t("today") : t("in {n} days", { n: b })}</span></>}</td>

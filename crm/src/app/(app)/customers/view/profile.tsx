@@ -7,7 +7,7 @@ import { useState, type FormEvent } from "react";
 import { Composer } from "@/components/composer";
 import { CustomerForm } from "@/components/customer-form";
 import { Avatar, Card, ChannelIcon, ConfidenceChip, OppStatusChip, StatusChip, Toggle } from "@/components/ui";
-import { auditName, deleteCustomer, logEvent, setOpp } from "@/lib/actions";
+import { auditName, deleteCustomer, logEvent, resubscribe, setOpp, unsubscribe } from "@/lib/actions";
 import { guideFor } from "@/lib/knowledge";
 import { age, daysToBirthday, daysUntil, eur, fmtDate, todayIso } from "@/lib/dates";
 import { assess, canMarket, coverage, daysSinceMarketing, missingFacts, eventsOf, fullName, initials, lifeStage, opportunitiesFor, templateFor, productsOf } from "@/lib/rules";
@@ -128,7 +128,17 @@ export function Profile() {
           <Card title={t("Consent and preferences")}>
             <div className="space-y-3 px-5 pb-5 pt-3">
               {CHANNELS.map((ch) => <Toggle key={ch} checked={c.consent[ch]} onChange={() => toggle(ch)} label={<span className="flex items-center gap-2"><ChannelIcon channel={ch} /> {CHANNEL_LABEL[ch]}</span>} />)}
-              <div className="border-t border-line/60 pt-3"><Toggle checked={c.consent.marketing} onChange={() => toggle("marketing")} label={t("Product offers (marketing)")} /></div>
+              {c.optOut ? (
+                <div className="border-t border-line/60 pt-3 text-sm" data-testid="opted-out">
+                  <p className="text-warn">{t("Unsubscribed from offers on {d}. No offers are suggested or sent.", { d: fmtDate(c.optOut) })}</p>
+                  <button className="mt-2 text-xs text-primary hover:underline" onClick={() => { if (confirm(t("Has {name} clearly agreed to receive offers again?", { name: fullName(c) }))) update((d) => resubscribe(d, c.id), `Agreed to offers again: ${auditName(c)}`); }}>{t("Customer agreed to offers again")}</button>
+                </div>
+              ) : (
+                <div className="border-t border-line/60 pt-3">
+                  <Toggle checked={c.consent.marketing} onChange={() => toggle("marketing")} label={t("Product offers (marketing)")} />
+                  <button className="mt-2 text-xs text-bad hover:underline" data-testid="unsubscribe" onClick={() => { if (confirm(t("{name} asked for no more offers (\"Abmelden\")? Offers stop for good until the customer agrees again.", { name: fullName(c) }))) update((d) => unsubscribe(d, c.id), `Unsubscribed from offers: ${auditName(c)}`); }}>{t("Customer unsubscribed (\"Abmelden\")")}</button>
+                </div>
+              )}
               <p className="text-xs text-mute">
                 {t("Preferred channel: {ch}.", { ch: t(CHANNEL_LABEL[c.preferredChannel]) })} {c.consentUpdated ? t("Last changed {date}.", { date: fmtDate(c.consentUpdated) }) : t("No consent recorded yet.")} {t("Switch on only what the customer has actually agreed to.")}
               </p>

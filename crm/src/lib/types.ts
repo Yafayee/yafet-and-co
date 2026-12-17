@@ -87,6 +87,8 @@ export interface Customer {
   /** Customer since (ISO date). */
   since?: string;
   /** Membership in the pilot: group number, the step set by hand and when the customer joined. */
+  /** Date the customer asked for no more offers ("Abmelden"). While set, no offers are suggested or sent. */
+  optOut?: string;
   pilot?: { group: number; stage: "selected" | "contacted" | "replied" | "appointment" | "offer" | "won" | "lost"; added: string; addedTs?: number; updated?: string };
 }
 
@@ -144,6 +146,8 @@ export interface Task {
   minutes?: number;
   /** Where a meeting takes place. */
   place?: string;
+  /** Created by the CRM after an offer without reply; closed by itself when the customer answers. */
+  auto?: "followup";
 }
 
 export type Audience = string; // "all" | "marketing" | "missing:<product>" | "has:<product>"
@@ -188,6 +192,10 @@ export interface Settings {
   gmailAddress?: string;
   /** Last test email to oneself: which way it was sent, when, and whether it arrived. */
   emailTest?: { via: "default" | "gmail" | "webmail"; date: string; ok: boolean };
+  /** Sender details added under every offer message (name, company, phone, register number). */
+  senderDetails?: string;
+  /** Create a reminder after 4 days and a call task after 8 days when an offer gets no reply. */
+  autoFollowUps?: boolean;
   /** Address the test email goes to. */
   testAddress?: string;
   templates: Record<string, Template>;

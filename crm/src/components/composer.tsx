@@ -31,6 +31,8 @@ export function Composer({ customer, text, purpose, label, product, campaignId, 
   const [webmail, setWebmail] = useState(false);
   const [copied, setCopied] = useState("");
   const [pasteHint, setPasteHint] = useState<"" | "copied" | "failed">("");
+  // Opening the mail app is not sending: the message is only recorded once the user says it went out.
+  const [asking, setAsking] = useState(false);
 
   if (!channel) return <p className="text-sm text-mute">{t("No agreed channel with contact details for this customer.")}</p>;
   const href = sendLink(customer, channel, { subject, body }, db.settings);
@@ -74,11 +76,18 @@ export function Composer({ customer, text, purpose, label, product, campaignId, 
             <ExternalLink className="h-4 w-4" /> {t("Send via company webmail")}
           </button>
         ) : (
-          <a className="btn btn-primary" href={href} target={newTab ? "_blank" : undefined} rel="noopener noreferrer" onClick={() => { if (long) copyLong(); onSend(); }}>
+          <a className="btn btn-primary" href={href} target={newTab ? "_blank" : undefined} rel="noopener noreferrer" onClick={() => { if (long) copyLong(); setAsking(true); }}>
             <ExternalLink className="h-4 w-4" /> {t("Send via {ch}", { ch: t(CHANNEL_LABEL[channel]) })}
           </a>
         )}
       </div>
+      {asking && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-primary/40 bg-night-2/60 px-3 py-2 text-sm" role="status" data-testid="sent-confirm">
+          <span className="text-ink-2">{t("Did you send it?")}</span>
+          <button type="button" className="btn btn-primary" onClick={() => { setAsking(false); onSend(); }}><Check className="h-4 w-4" /> {t("Yes, sent")}</button>
+          <button type="button" className="btn" onClick={() => setAsking(false)}>{t("No, not sent")}</button>
+        </div>
+      )}
       {pasteHint === "copied" && <p className="mt-2 text-xs text-warn" role="status">{t("This is a long message. The text is also copied: if it is cut off in the email, delete it there and paste.")}</p>}
       {pasteHint === "failed" && <p className="mt-2 text-xs text-warn" role="status">{t("This is a long message and may be cut off in the email. Check it there; if text is missing, copy it here:")} <button type="button" className="text-primary hover:underline" onClick={copyLong}>{t("Copy text")}</button></p>}
       {untested && <p className="mt-2 text-xs text-mute">{t("Email sending is not tested yet.")} <Link href="/settings/#email-test" className="text-primary hover:underline">{t("Send yourself a test in Settings")}</Link></p>}
