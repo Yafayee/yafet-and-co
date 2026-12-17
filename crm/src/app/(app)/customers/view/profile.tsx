@@ -22,6 +22,8 @@ const FORM_FIELDS = ["firstName", "lastName", "email", "phone", "dob", "street",
 
 const KIND_ICON = { sent: Mail, reply: MessageSquareReply, call: PhoneCall, meeting: CalendarCheck, note: StickyNote, system: Settings2 };
 
+const OUTCOME_LABEL = { reached: "Reached", noanswer: "Not reached", callback: "Call back", interested: "Interested", appointment: "Appointment agreed", declined: "Not interested" } as const;
+
 export function Profile() {
   const { db, update } = useStore();
   const products = productsOf(db);
@@ -31,7 +33,7 @@ export function Profile() {
   const [editing, setEditing] = useState(false);
   const [openDraft, setOpenDraft] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [log, setLog] = useState<{ kind: CrmEvent["kind"]; channel: Channel; text: string; interest: string }>({ kind: "call", channel: "email", text: "", interest: "" });
+  const [log, setLog] = useState<{ kind: CrmEvent["kind"]; channel: Channel; text: string; interest: string; reached: boolean }>({ kind: "call", channel: "email", text: "", interest: "", reached: true });
   const [policy, setPolicy] = useState<{ product: Product; number: string; premium: string; until: string } | null>(null);
 
   if (!c) {
@@ -71,7 +73,7 @@ export function Profile() {
     e.preventDefault();
     if (!log.text.trim()) return;
     const isReply = log.kind === "reply";
-    update((d) => logEvent(d, { customerId: c.id, kind: log.kind, text: log.text.trim(), channel: isReply ? log.channel : undefined, interest: isReply && log.interest ? (log.interest as Product) : undefined, handled: isReply ? false : undefined }), `Logged ${log.kind} for ${auditName(c)}`);
+    update((d) => logEvent(d, { customerId: c.id, kind: log.kind, text: log.text.trim(), channel: isReply ? log.channel : undefined, interest: isReply && log.interest ? (log.interest as Product) : undefined, handled: isReply ? false : undefined, outcome: log.kind === "call" ? (log.reached ? "reached" : "noanswer") : undefined }), `Logged ${log.kind} for ${auditName(c)}`);
     setLog({ ...log, text: "", interest: "" });
   };
   const exportData = () => {
@@ -294,6 +296,11 @@ export function Profile() {
                   <label className="block"><span className="label">{t("Interested in")}</span><select className="input mt-1" value={log.interest} onChange={(e) => setLog({ ...log, interest: e.target.value })}><option value="">{t("Nothing specific")}</option>{products.map((p) => <option key={p} value={p}>{t(p)}</option>)}</select></label>
                 </>
               )}
+              {log.kind === "call" && (
+                <label className="block"><span className="label">{t("Result")}</span>
+                  <select className="input mt-1" aria-label={t("Result")} value={log.reached ? "y" : "n"} onChange={(e) => setLog({ ...log, reached: e.target.value === "y" })}><option value="y">{t("Reached")}</option><option value="n">{t("Not reached")}</option></select>
+                </label>
+              )}
               <input className="input min-w-0 flex-1 basis-56" aria-label={t("What happened")} placeholder={log.kind === "reply" ? t("What the customer wrote") : t("What was discussed")} value={log.text} onChange={(e) => setLog({ ...log, text: e.target.value })} />
               <button className="btn btn-primary">{t("Add")}</button>
             </form>
@@ -309,7 +316,7 @@ export function Profile() {
                       </span>
                       <span className="min-w-0 flex-1 pt-1">
                         <span className="block text-sm text-ink">{e.text}{e.interest ? ` ${t("(interested in {p})", { p: t(e.interest) })}` : ""}</span>
-                        <span className="block text-xs text-mute">{fmtDate(e.date)}{e.channel ? ` · ${CHANNEL_LABEL[e.channel]}` : ""}</span>
+                        <span className="block text-xs text-mute">{fmtDate(e.date)}{e.channel ? ` · ${CHANNEL_LABEL[e.channel]}` : ""}{e.outcome ? ` · ${t(OUTCOME_LABEL[e.outcome])}` : ""}</span>
                         {e.body && <details className="mt-1 text-xs text-mute"><summary className="cursor-pointer hover:text-ink">{t("Show message")}</summary><p className="mt-1 whitespace-pre-line text-ink-2">{e.body}</p></details>}
                       </span>
                       {e.kind !== "system" && <button className="self-start pt-1 text-mute opacity-60 hover:text-bad hover:opacity-100" aria-label={t("Remove this entry")} onClick={() => update((d) => { d.events = d.events.filter((x) => x.id !== e.id); }, `Removed a history entry of ${auditName(c)}`)}><Trash2 className="h-4 w-4" /></button>}

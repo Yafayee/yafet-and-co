@@ -32,7 +32,7 @@ export function detectedStage(db: DB, c: Customer): PilotStage {
   for (const e of db.events) {
     if (e.customerId !== c.id || before(e)) continue;
     if (e.kind === "sent") reach("contacted");
-    else if (e.kind === "reply" || e.kind === "call") reach("replied");
+    else if (e.kind === "reply" || (e.kind === "call" && e.outcome !== "noanswer")) reach("replied");
     else if (e.kind === "meeting") reach("appointment");
   }
   if (db.tasks.some((t) => t.customerId === c.id && t.kind === "meeting" && t.due >= since)) reach("appointment");

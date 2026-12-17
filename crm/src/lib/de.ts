@@ -308,6 +308,16 @@ export const DE: Record<string, string> = {
   "Every offer message ends with these details and a line telling the customer how to refuse more offers (reply \"Abmelden\"). The law requires both. Ask OVB which details they want here.": "Jede Angebotsnachricht endet mit diesen Angaben und einem Satz, wie der Kunde weitere Angebote ablehnen kann (Antwort „Abmelden“). Beides ist gesetzlich vorgeschrieben. Fragen Sie die OVB, welche Angaben hier stehen sollen.",
   "After an offer, remind me after 4 days and plan a call after 8 days if there is no reply": "Nach einem Angebot ohne Antwort: nach 4 Tagen erinnern und nach 8 Tagen einen Anruf einplanen",
   Unsubscribed: "Abgemeldet",
+  // ---- call and reply outcomes
+  Reached: "Erreicht", "Not reached": "Nicht erreicht", "Call back": "Rückruf", "Call back on": "Rückruf am",
+  "Not reached {n} of {max} times": "{n} von {max} Mal nicht erreicht",
+  "Not reached {n} times. Send a short message instead: {what}": "{n} Mal nicht erreicht. Stattdessen eine kurze Nachricht senden: {what}",
+  "Call and propose two appointment times: {what}": "Anrufen und zwei Terminvorschläge machen: {what}",
+  "Appointment: {what}": "Termin: {what}",
+  Interested: "Interessiert", "Appointment agreed": "Termin vereinbart", "Appointment date": "Termindatum", "Save appointment": "Termin speichern",
+  "Plans a call to propose two appointment times": "Plant einen Anruf, um zwei Terminvorschläge zu machen",
+  Result: "Ergebnis",
+  Save: "Speichern",
   // ---- general words
   Cancel: "Abbrechen", Add: "Hinzufügen", Edit: "Bearbeiten", Hide: "Ausblenden", Name: "Name", Message: "Nachricht", Product: "Produkt", Products: "Produkte",
   Yes: "Ja", No: "Nein", Any: "Beliebig", None: "Keine", "None.": "Keine.", "Not known": "Nicht bekannt", Status: "Status", Why: "Warum", "Why:": "Warum:",

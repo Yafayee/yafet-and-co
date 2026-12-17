@@ -2,14 +2,14 @@ import { addDays, toIso, todayIso } from "./dates";
 import { t } from "./i18n";
 import { fullName, oppKey } from "./rules";
 import { uid } from "./send";
-import { SERVICES, type Channel, type CrmEvent, type Customer, type DB, type OppStatus, type Product, type Purpose } from "./types";
+import { SERVICES, type CallOutcome, type Channel, type CrmEvent, type Customer, type DB, type OppStatus, type Product, type Purpose, type ReplyOutcome } from "./types";
 
 /** Helpers that change a draft copy of the database. Use inside `update(...)`. */
 
 export function logEvent(d: DB, e: Omit<CrmEvent, "id" | "date" | "ts">) {
   d.events.push({ id: uid(), date: todayIso(), ts: Date.now(), ...e });
   // A reply, call or meeting means the customer answered: the automatic follow-ups are no longer needed.
-  if (e.kind === "reply" || e.kind === "call" || e.kind === "meeting") closeFollowUps(d, e.customerId);
+  if (e.kind === "reply" || (e.kind === "call" && e.outcome !== "noanswer") || e.kind === "meeting") closeFollowUps(d, e.customerId);
 }
 
 /** Marks the open automatic follow-ups of a customer as done. */
@@ -88,3 +88,49 @@ export function deleteCustomer(d: DB, id: string) {
 }
 
 export const auditName = (c: Customer) => `${fullName(c)} (${c.id})`;
+
+export const CALL_TRIES = 3;
+
+/** Next working day at least `n` days ahead (calls are not planned on weekends). */
+export function workday(from: Date, n: number): string {
+  const x = addDays(from, n);
+  while (x.getDay() === 0 || x.getDay() === 6) x.setDate(x.getDate() + 1);
+  return toIso(x);
+}
+
+/** One click after a call: reached, not reached (try again, at most 3 times), or call back on a chosen day. */
+export function callOutcome(d: DB, taskId: string, outcome: CallOutcome, callback?: { due: string; time?: string }, now = new Date()) {
+  const task = d.tasks.find((x) => x.id === taskId);
+  if (!task) return;
+  task.done = true;
+  logEvent(d, { customerId: task.customerId, kind: "call", outcome, text: task.title });
+  if (outcome === "noanswer") {
+    const tries = (task.tries ?? 0) + 1;
+    if (tries < CALL_TRIES) d.tasks.push({ id: uid(), customerId: task.customerId, title: task.title, due: workday(now, 2), time: task.time, done: false, kind: "call", tries, ...(task.auto ? { auto: task.auto } : {}) });
+    else d.tasks.push({ id: uid(), customerId: task.customerId, title: t("Not reached {n} times. Send a short message instead: {what}", { n: tries, what: task.title }), due: toIso(now), done: false, kind: "task", ...(task.auto ? { auto: task.auto } : {}) });
+  }
+  if (outcome === "callback" && callback?.due) d.tasks.push({ id: uid(), customerId: task.customerId, title: task.title, due: callback.due, time: callback.time || undefined, done: false, kind: "call" });
+}
+
+/** The product of the latest single offer sent to this customer, if any. */
+export function lastOffer(d: DB, customerId: string): Product | undefined {
+  let best: { ts: number; p: Product } | undefined;
+  for (const e of d.events) if (e.customerId === customerId && e.kind === "sent" && e.purpose === "marketing" && e.product && (!best || e.ts > best.ts)) best = { ts: e.ts, p: e.product };
+  return best?.p;
+}
+
+/** One click on a reply: interested (call to propose two times), appointment (planned meeting), or not interested. */
+export function replyOutcome(d: DB, eventId: string, outcome: ReplyOutcome, meeting?: { due: string; time?: string }, now = new Date()) {
+  const e = d.events.find((x) => x.id === eventId);
+  if (!e) return;
+  e.handled = true; e.outcome = outcome;
+  const product = e.interest ?? lastOffer(d, e.customerId);
+  const what = product ? t(product) : t("offer");
+  if (outcome === "interested") d.tasks.push({ id: uid(), customerId: e.customerId, title: t("Call and propose two appointment times: {what}", { what }), due: workday(now, 1), time: "10:00", done: false, kind: "call" });
+  if (outcome === "appointment") d.tasks.push({ id: uid(), customerId: e.customerId, title: t("Appointment: {what}", { what }), due: meeting?.due || workday(now, 1), time: meeting?.time || undefined, done: false, kind: "meeting" });
+  if (outcome === "declined") {
+    if (product) d.opp[oppKey(e.customerId, product)] = { status: "dismissed", date: todayIso() };
+    const c = d.customers.find((x) => x.id === e.customerId);
+    if (c?.pilot) { c.pilot.stage = "lost"; c.pilot.updated = todayIso(); }
+  }
+}

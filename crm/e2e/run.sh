@@ -28,4 +28,5 @@ run pilot.js "$BASE" "$OUT/data" "$OUT/shots"
 run birthday.js "$BASE" "$OUT/data" "$OUT/shots"
 run email-test.js "$BASE" "$OUT/data" "$OUT/shots"
 run follow-up.js "$BASE" "$OUT/data" "$OUT/shots"
+run outcomes.js "$BASE" "$OUT/data" "$OUT/shots"
 [ "$FAIL" = 0 ] && echo "ALL BROWSER TESTS PASSED" || { echo "SOME BROWSER TESTS FAILED, see $OUT"; exit 1; }

@@ -1,13 +1,12 @@
 "use client";
 
-import { Check, Plus } from "lucide-react";
+import { CalendarCheck, Check, Plus, ThumbsDown, ThumbsUp } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
 import { Avatar, Card, ChannelChip, Empty, PageHeader, StatusChip } from "@/components/ui";
-import { logEvent } from "@/lib/actions";
-import { addDays, relative, toIso } from "@/lib/dates";
+import { logEvent, replyOutcome, workday } from "@/lib/actions";
+import { relative } from "@/lib/dates";
 import { fullName, initials, productsOf } from "@/lib/rules";
-import { uid } from "@/lib/send";
 import { useStore } from "@/lib/store";
 import { CHANNELS, CHANNEL_LABEL, type Channel, type Product } from "@/lib/types";
 import { t } from "@/lib/i18n";
@@ -24,11 +23,12 @@ export default function InboxPage() {
   const [form, setForm] = useState({ customerId: "", channel: "email" as Channel, text: "", interest: "" });
 
   const handle = (id: string) => update((d) => { const e = d.events.find((x) => x.id === id); if (e) e.handled = true; });
-  const makeTask = (id: string) => update((d) => {
-    const e = d.events.find((x) => x.id === id); if (!e) return;
-    e.handled = true;
-    d.tasks.unshift({ id: uid(), customerId: e.customerId, title: e.interest ? `Follow up on ${e.interest}` : t("Follow up on reply"), due: toIso(addDays(new Date(), 2)), done: false });
-  });
+  const [meet, setMeet] = useState<{ id: string; due: string; time: string } | null>(null);
+  const outcome = (id: string, o: "interested" | "appointment" | "declined", m?: { due: string; time: string }) => {
+    const e = db.events.find((x) => x.id === id);
+    update((d) => replyOutcome(d, id, o, m), `Reply ${o}: ${e ? fullName(byId.get(e.customerId)!) : ""}`);
+    setMeet(null);
+  };
   const submitReply = (e: FormEvent) => {
     e.preventDefault();
     if (!form.customerId || !form.text.trim()) return;
@@ -73,8 +73,19 @@ export default function InboxPage() {
                       {r.interest && <StatusChip tone="info">{t("Interested: {p}", { p: t(r.interest) })}</StatusChip>}
                       <span className="flex-1" />
                       <button className="btn" onClick={() => handle(r.id)}><Check className="h-4 w-4" /> {t("Mark handled")}</button>
-                      <button className="btn btn-primary" onClick={() => makeTask(r.id)}><Plus className="h-4 w-4" /> {t("Create task")}</button>
                     </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-2" data-testid="reply-outcome">
+                      <button className="btn btn-primary" onClick={() => outcome(r.id, "interested")} title={t("Plans a call to propose two appointment times")}><ThumbsUp className="h-4 w-4" /> {t("Interested")}</button>
+                      <button className="btn" onClick={() => setMeet(meet?.id === r.id ? null : { id: r.id, due: workday(new Date(), 1), time: "10:00" })}><CalendarCheck className="h-4 w-4" /> {t("Appointment agreed")}</button>
+                      <button className="btn btn-danger" onClick={() => outcome(r.id, "declined")}><ThumbsDown className="h-4 w-4" /> {t("Not interested")}</button>
+                    </div>
+                    {meet?.id === r.id && (
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <input type="date" aria-label={t("Appointment date")} className="input !w-auto" value={meet.due} onChange={(e) => setMeet({ ...meet, due: e.target.value })} />
+                        <input type="time" aria-label={t("Time")} className="input !w-auto" value={meet.time} onChange={(e) => setMeet({ ...meet, time: e.target.value })} />
+                        <button className="btn btn-primary" disabled={!meet.due} onClick={() => outcome(r.id, "appointment", meet)}>{t("Save appointment")}</button>
+                      </div>
+                    )}
                   </li>
                 );
               })}
