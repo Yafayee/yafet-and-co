@@ -1,11 +1,12 @@
 "use client";
 
-import { CalendarPlus, Phone, Trash2, Users, CheckSquare } from "lucide-react";
+import { CalendarPlus, Phone, PhoneCall, PhoneForwarded, PhoneMissed, Trash2, Users, CheckSquare } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { addDays, fmtDayMonth, toIso, todayIso } from "@/lib/dates";
 import { calendarFile } from "@/lib/ics";
 import { fullName } from "@/lib/rules";
+import { callOutcome, CALL_TRIES, workday } from "@/lib/actions";
 import { download, uid } from "@/lib/send";
 import { useStore } from "@/lib/store";
 import type { Customer, Task } from "@/lib/types";
@@ -19,8 +20,15 @@ export function AgendaItem({ task, customer, showCustomer = true }: { task: Task
   const Icon = KIND_ICON[task.kind ?? "task"];
   const late = !task.done && task.due < todayIso();
   const when = [task.due === todayIso() ? t("Today") : fmtDayMonth(task.due), task.time].filter(Boolean).join(", ");
+  const [later, setLater] = useState<{ due: string; time: string } | null>(null);
+  const isCall = task.kind === "call" && !task.done && !!customer;
+  const outcome = (o: "reached" | "noanswer" | "callback", cb?: { due: string; time: string }) => {
+    update((d) => callOutcome(d, task.id, o, cb), `Call ${o}: ${customer ? fullName(customer) : ""}`);
+    setLater(null);
+  };
   return (
-    <li className="flex items-start gap-1" data-testid="agenda-item">
+    <li data-testid="agenda-item">
+    <div className="flex items-start gap-1">
       <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-md px-2 py-2 hover:bg-white/5">
         <input type="checkbox" className="mt-1 h-4 w-4 accent-[#2b8cee]" checked={task.done} onChange={() => update((d) => { const x = d.tasks.find((y) => y.id === task.id); if (x) x.done = !x.done; })} />
         <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${task.kind && task.kind !== "task" ? "text-primary" : "text-mute"}`} aria-label={t(task.kind === "call" ? "Call" : task.kind === "meeting" ? "Meeting" : "Task")} />
@@ -34,6 +42,23 @@ export function AgendaItem({ task, customer, showCustomer = true }: { task: Task
       </label>
       <button className="px-2 py-2 text-mute hover:text-primary" title={t("Add to calendar")} aria-label={t("Add to calendar")} onClick={() => download(`${(task.title || "termin").replace(/[^\w-]+/g, "-").slice(0, 40)}.ics`, calendarFile([{ task, customer }]), "text/calendar")}><CalendarPlus className="h-4 w-4" /></button>
       <button className="px-2 py-2 text-mute hover:text-bad" aria-label={t("Delete task")} onClick={() => update((d) => { d.tasks = d.tasks.filter((y) => y.id !== task.id); })}><Trash2 className="h-4 w-4" /></button>
+    </div>
+    {isCall && (
+      // One click after the call: the history stays true and the next step is planned by itself.
+      <div className="flex flex-wrap items-center gap-1.5 pb-2 pl-9 pr-2" data-testid="call-outcome">
+        {task.tries ? <span className="text-xs text-warn">{t("Not reached {n} of {max} times", { n: task.tries, max: CALL_TRIES })}</span> : null}
+        <button type="button" className="chip hover:border-good hover:text-good" onClick={() => outcome("reached")}><PhoneCall className="h-3 w-3" /> {t("Reached")}</button>
+        <button type="button" className="chip hover:border-warn hover:text-warn" onClick={() => outcome("noanswer")}><PhoneMissed className="h-3 w-3" /> {t("Not reached")}</button>
+        <button type="button" className="chip hover:border-primary hover:text-primary" onClick={() => setLater(later ? null : { due: workday(new Date(), 1), time: task.time ?? "10:00" })}><PhoneForwarded className="h-3 w-3" /> {t("Call back")}</button>
+        {later && (
+          <span className="flex flex-wrap items-center gap-1.5">
+            <input type="date" aria-label={t("Call back on")} className="input !w-auto !py-1 text-xs" value={later.due} onChange={(e) => setLater({ ...later, due: e.target.value })} />
+            <input type="time" aria-label={t("Time")} className="input !w-auto !py-1 text-xs" value={later.time} onChange={(e) => setLater({ ...later, time: e.target.value })} />
+            <button type="button" className="btn btn-primary !py-1 text-xs" disabled={!later.due} onClick={() => outcome("callback", later)}>{t("Save")}</button>
+          </span>
+        )}
+      </div>
+    )}
     </li>
   );
 }

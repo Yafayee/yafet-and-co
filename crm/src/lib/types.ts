@@ -130,7 +130,12 @@ export interface CrmEvent {
   campaignId?: string;
   interest?: Product;
   handled?: boolean;
+  /** How a call or reply ended: reached, not reached, call back; interested, appointment, not interested. */
+  outcome?: CallOutcome | ReplyOutcome;
 }
+
+export type CallOutcome = "reached" | "noanswer" | "callback";
+export type ReplyOutcome = "interested" | "appointment" | "declined";
 
 export interface Task {
   id: string;
@@ -148,6 +153,8 @@ export interface Task {
   place?: string;
   /** Created by the CRM after an offer without reply; closed by itself when the customer answers. */
   auto?: "followup";
+  /** Calls: how many times the customer was not reached so far. */
+  tries?: number;
 }
 
 export type Audience = string; // "all" | "marketing" | "missing:<product>" | "has:<product>"
