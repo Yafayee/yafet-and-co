@@ -47,6 +47,19 @@ const log = (...a) => console.log(...a);
   if (after.includes('reply') || after.includes('task')) log('FAILED handled items still listed');
   if (!/^[2-9] done today/.test(done)) log('FAILED done counter');
 
+  // Ticking off a planned task counts as done today.
+  await p.click('nav a:has-text("Replies & tasks")');
+  await form.locator('select[aria-label=Customer]').selectOption(who);
+  await form.locator('input[aria-label=What]').fill('Unterlagen vorbereiten');
+  await form.locator('select[aria-label=Type]').selectOption('meeting');
+  await form.locator('input[aria-label=Date]').fill(iso);
+  await form.locator('button:has-text("Plan")').click(); await p.waitForTimeout(200);
+  await p.click('nav a:has-text("Today")'); await p.waitForSelector('[data-testid=today-item][data-kind=task]');
+  const before = await p.locator('text=/\\d+ done today/').innerText();
+  await p.locator('[data-testid=today-item][data-kind=task] input[type=checkbox]').first().click(); await p.waitForTimeout(200);
+  const ticked = await p.locator('text=/\\d+ done today/').innerText();
+  log('tick meeting:', before, '->', ticked);
+  if (parseInt(ticked) !== parseInt(before) + 1) log('FAILED ticked task not counted');
   // A small daily number keeps the day short.
   await p.click('nav a:has-text("Settings")');
   await p.fill('[data-testid=today-max]', '5'); await p.locator('[data-testid=today-max]').blur(); await p.waitForTimeout(200);

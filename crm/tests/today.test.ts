@@ -52,4 +52,10 @@ describe("today list", () => {
     const d = db([...plain, pilot]);
     expect(todayList(d).items[0].customer.id).toBe(pilot.id);
   });
+  it("counts tasks ticked off today as done", async () => {
+    const { todayList } = await import("@/lib/today");
+    const c = customer();
+    const d = db([c], { tasks: [task(c.id, { kind: "meeting", done: true, doneDate: daysFromNow(0) }), task(c.id, { done: true, doneDate: daysFromNow(-1) })] });
+    expect(todayList(d).doneToday).toBe(1);
+  });
 });

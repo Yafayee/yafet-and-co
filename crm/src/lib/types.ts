@@ -153,6 +153,8 @@ export interface Task {
   place?: string;
   /** Created by the CRM after an offer without reply; closed by itself when the customer answers. */
   auto?: "followup";
+  /** Day it was ticked off by hand (counts toward "done today"). */
+  doneDate?: string;
   /** Calls: how many times the customer was not reached so far. */
   tries?: number;
 }

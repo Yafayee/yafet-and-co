@@ -32,7 +32,9 @@ export function todayList(db: DB, now = new Date(), max = db.settings.todayMax ?
   for (const c of birthdaysDue(db)) must.push({ kind: "birthday", id: `b-${c.id}`, customer: c });
 
   const sentToday = db.events.filter((e) => e.kind === "sent" && e.purpose === "marketing" && e.date === today).length;
-  const doneToday = db.events.filter((e) => e.date === today && (e.kind === "sent" || e.kind === "call" || e.kind === "meeting")).length;
+  // Recorded sends, calls and meetings, plus tasks ticked off by hand today.
+  const doneToday = db.events.filter((e) => e.date === today && (e.kind === "sent" || e.kind === "call" || e.kind === "meeting")).length
+    + db.tasks.filter((x) => x.done && x.doneDate === today).length;
   const room = Math.max(0, max - must.length - sentToday);
   // Pilot customers first, then the strongest fit.
   const offers = suggestions(db).list
