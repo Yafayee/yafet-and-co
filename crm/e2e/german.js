@@ -13,9 +13,9 @@ const [,, base, shots, which] = process.argv;
   await p.click('button:has-text("Demo mit erfundenen Kunden öffnen")'); await p.waitForSelector('nav');
   if (!which || which === 'nav') console.log('\n===== nav\n' + (await p.locator('aside').innerText()).replace(/\n+/g, ' | '));
   await p.waitForTimeout(300); await dump('dashboard');
-  await p.click('aside nav a >> nth=1'); await p.waitForSelector('tbody tr'); await dump('customers');
+  await p.click('aside nav a[href$="/customers/"]'); await p.waitForSelector('tbody tr'); await dump('customers');
   await p.click('tbody tr a >> nth=0'); await p.waitForSelector('text=Deckungscheck'); await dump('profile');
-  for (const [i, name] of [[2, 'opportunities'], [3, 'approvals'], [4, 'inbox'], [5, 'campaigns'], [6, 'guide'], [7, 'import'], [8, 'settings']]) { await p.click(`aside nav a >> nth=${i}`); await p.waitForTimeout(500); await dump(name); }
+  for (const name of ['today', 'opportunities', 'pilot', 'approvals', 'inbox', 'campaigns', 'knowledge', 'import', 'settings']) { await p.click(`aside nav a[href$="/${name}/"]`); await p.waitForTimeout(500); await dump(name); }
   const o = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); console.log('\noverflow desktop', o);
   await p.setViewportSize({ width: 390, height: 800 }); 
   for (const u of ['/', '/customers/', '/settings/']) { await p.click('button[aria-label="Menü öffnen"]'); await p.click(`.fixed nav a[href$="${u === '/' ? '/crm-none' : u}"]`).catch(async () => { await p.click('.fixed nav a >> nth=0'); }); await p.waitForTimeout(300); const m = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); if (m > 0) console.log('MOBILE OVERFLOW', u, m); }

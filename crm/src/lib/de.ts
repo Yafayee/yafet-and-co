@@ -318,6 +318,16 @@ export const DE: Record<string, string> = {
   "Plans a call to propose two appointment times": "Plant einen Anruf, um zwei Terminvorschläge zu machen",
   Result: "Ergebnis",
   Save: "Speichern",
+  // ---- today list
+  Reply: "Antwort",
+  "Today's list ({n})": "Heute zu tun ({n})", "at most {n} things, most important first": "höchstens {n} Dinge, das Wichtigste zuerst",
+  "{n} done today": "{n} heute erledigt", "Customer replied": "Kunde hat geantwortet", "Appointment or more": "Termin oder mehr",
+  "Birthday greeting due": "Geburtstagsgruß fällig", "Send birthday greeting": "Geburtstagsgruß senden", "Not now, skip this offer": "Nicht jetzt, Angebot überspringen",
+  "All done for today": "Für heute alles erledigt", "See all suggested messages": "Alle vorgeschlagenen Nachrichten ansehen",
+  "No replies, calls or greetings are waiting. New offers come back tomorrow, so customers are not contacted too often.": "Keine Antworten, Anrufe oder Grüße warten. Neue Angebote kommen morgen wieder, damit Kunden nicht zu oft kontaktiert werden.",
+  "{n} more replies, calls or greetings are waiting. They move up as you finish these.": "{n} weitere Antworten, Anrufe oder Grüße warten. Sie rücken nach, sobald diese erledigt sind.",
+  "Things on the Today list per day": "Einträge pro Tag auf der Heute-Liste",
+  "Offers you send count toward this number, so a full day is not refilled with new offers.": "Gesendete Angebote zählen mit, damit ein voller Tag nicht mit neuen Angeboten aufgefüllt wird.",
   // ---- general words
   Cancel: "Abbrechen", Add: "Hinzufügen", Edit: "Bearbeiten", Hide: "Ausblenden", Name: "Name", Message: "Nachricht", Product: "Produkt", Products: "Produkte",
   Yes: "Ja", No: "Nein", Any: "Beliebig", None: "Keine", "None.": "Keine.", "Not known": "Nicht bekannt", Status: "Status", Why: "Warum", "Why:": "Warum:",

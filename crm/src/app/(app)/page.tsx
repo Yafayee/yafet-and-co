@@ -1,6 +1,6 @@
 "use client";
 
-import { Cake, CalendarPlus, CheckCheck, Clock, Target, Upload, UserPlus, Users } from "lucide-react";
+import { Cake, CalendarPlus, ListTodo, CheckCheck, Clock, Target, Upload, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
 import { Avatar, Card, ChannelChip, ChannelIcon, ConfidenceChip, Empty, PageHeader, StatTile, StatusChip } from "@/components/ui";
@@ -12,6 +12,7 @@ import { download } from "@/lib/send";
 import { useStore } from "@/lib/store";
 import { CHANNELS, type Channel } from "@/lib/types";
 import { t } from "@/lib/i18n";
+import { todayList } from "@/lib/today";
 import { AgendaItem, byWhen } from "@/components/agenda";
 
 export default function Dashboard() {
@@ -37,7 +38,7 @@ export default function Dashboard() {
     // Open to-dos, calls and meetings that are overdue or due within a week.
     const week = toIso(addDays(new Date(), 7));
     const agenda = db.tasks.filter((x) => !x.done && x.due <= week && byId.has(x.customerId)).sort(byWhen);
-    return { agenda, byId, birthdays, opps, strong, quiet, replies, weeks, stats, due: birthdaysDue(db).length, pending: suggestions(db).list.length, ending: renewals(db, 90) };
+    return { agenda, byId, birthdays, opps, strong, quiet, replies, weeks, stats, due: birthdaysDue(db).length, pending: suggestions(db).list.length, today: todayList(db).items.length, ending: renewals(db, 90) };
   }, [db]);
 
   if (db.customers.length === 0) {
@@ -61,6 +62,7 @@ export default function Dashboard() {
   return (
     <>
       <PageHeader title={t("Dashboard")} subtitle={longToday()}>
+        <Link href="/today/" className="btn btn-primary" data-testid="open-today"><ListTodo className="h-4 w-4" /> {t("Today's list ({n})", { n: v.today })}</Link>
         {v.due > 0 && <Link href="/queue/?c=birthday" className="btn btn-accent"><Cake className="h-4 w-4" /> {v.due === 1 ? t("Send 1 birthday greeting") : t("Send {n} birthday greetings", { n: v.due })}</Link>}
         {v.pending > 0 && <Link href="/approvals/" className="btn btn-primary"><CheckCheck className="h-4 w-4" /> {v.pending === 1 ? t("Review 1 message") : t("Review {n} messages", { n: v.pending })}</Link>}
       </PageHeader>

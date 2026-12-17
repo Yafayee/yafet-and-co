@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, CheckCheck, FlaskConical, Inbox, LayoutDashboard, Lock, Megaphone, Menu, Settings, ShieldCheck, Target, Upload, Users, X } from "lucide-react";
+import { BookOpen, CheckCheck, FlaskConical, Inbox, LayoutDashboard, Lock, Megaphone, Menu, Settings, ShieldCheck, Target, Upload, Users, X, ListTodo } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -10,6 +10,7 @@ import { daysAgo } from "@/lib/dates";
 import { suggestions } from "@/lib/rules";
 import { useStore } from "@/lib/store";
 import { t } from "@/lib/i18n";
+import { todayList } from "@/lib/today";
 
 export function Logo() {
   return (
@@ -53,9 +54,11 @@ export function Shell({ children }: { children: ReactNode }) {
     return () => { window.removeEventListener("blur", off); window.removeEventListener("focus", on); };
   }, [privacy]);
   const approvals = useMemo(() => suggestions(db).list.length, [db]);
+  const today = useMemo(() => todayList(db).items.length, [db]);
   const replies = useMemo(() => db.events.filter((e) => e.kind === "reply" && !e.handled).length + db.tasks.filter((t) => !t.done).length, [db]);
   const NAV = [
     { href: "/", label: t("Dashboard"), icon: LayoutDashboard },
+    { href: "/today/", label: t("Today"), icon: ListTodo, badge: today },
     { href: "/customers/", label: t("Customers"), icon: Users },
     { href: "/opportunities/", label: t("Opportunities"), icon: Target },
     { href: "/pilot/", label: t("Pilot"), icon: FlaskConical },
