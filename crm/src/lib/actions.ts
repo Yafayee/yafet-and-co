@@ -112,10 +112,10 @@ export function callOutcome(d: DB, taskId: string, outcome: CallOutcome, callbac
   if (outcome === "callback" && callback?.due) d.tasks.push({ id: uid(), customerId: task.customerId, title: task.title, due: callback.due, time: callback.time || undefined, done: false, kind: "call" });
 }
 
-/** The product of the latest single offer sent to this customer, if any. */
-export function lastOffer(d: DB, customerId: string): Product | undefined {
+/** The product of the latest single offer sent to this customer before `beforeTs` (a reply answers an earlier offer), if any. */
+export function lastOffer(d: DB, customerId: string, beforeTs = Infinity): Product | undefined {
   let best: { ts: number; p: Product } | undefined;
-  for (const e of d.events) if (e.customerId === customerId && e.kind === "sent" && e.purpose === "marketing" && e.product && (!best || e.ts > best.ts)) best = { ts: e.ts, p: e.product };
+  for (const e of d.events) if (e.customerId === customerId && e.kind === "sent" && e.purpose === "marketing" && e.product && e.ts <= beforeTs && (!best || e.ts > best.ts)) best = { ts: e.ts, p: e.product };
   return best?.p;
 }
 
@@ -124,7 +124,7 @@ export function replyOutcome(d: DB, eventId: string, outcome: ReplyOutcome, meet
   const e = d.events.find((x) => x.id === eventId);
   if (!e) return;
   e.handled = true; e.outcome = outcome;
-  const product = e.interest ?? lastOffer(d, e.customerId);
+  const product = e.interest ?? lastOffer(d, e.customerId, e.ts);
   const what = product ? t(product) : t("offer");
   if (outcome === "interested") d.tasks.push({ id: uid(), customerId: e.customerId, title: t("Call and propose two appointment times: {what}", { what }), due: workday(now, 1), time: "10:00", done: false, kind: "call" });
   if (outcome === "appointment") d.tasks.push({ id: uid(), customerId: e.customerId, title: t("Appointment: {what}", { what }), due: meeting?.due || workday(now, 1), time: meeting?.time || undefined, done: false, kind: "meeting" });
