@@ -1,0 +1,4 @@
+:HL["/yafet-and-co/crm/_next/static/chunks/1s8b7kmdxfrmy.css","style"]
+2:[["children",{"s":"__PAGE__","h":160}]]
+1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
+0:{"b":"BvQ-6CCfvRPJpGAsa0XMV","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
