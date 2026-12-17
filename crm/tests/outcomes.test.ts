@@ -78,4 +78,15 @@ describe("reply outcomes", () => {
     expect(d.customers[0].pilot!.stage).toBe("lost");
     expect(d.tasks.filter((x) => !x.done)).toHaveLength(0);
   });
+  it("uses the offer the reply answered, not one sent afterwards", async () => {
+    const { replyOutcome, recordSent } = await import("@/lib/actions");
+    const { c, d, id } = await setup();
+    const reply = d.events.find((e) => e.id === id)!;
+    d.events.find((e) => e.product === "Accident")!.ts = reply.ts - 2000; // offer, then reply, then a newer offer
+    recordSent(d, { customer: c, channel: "email", purpose: "marketing", label: "x", body: "x", product: "Household" });
+    d.events.at(-1)!.ts = reply.ts + 1000;
+    replyOutcome(d, id, "declined");
+    expect(d.opp[`${c.id}|Accident`].status).toBe("dismissed");
+    expect(d.opp[`${c.id}|Household`]?.status).not.toBe("dismissed");
+  });
 });
